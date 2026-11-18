@@ -101,13 +101,9 @@ export const FilesListPage: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
-      {/* Page Header (No subtitle description per user preference) */}
-      <header className="flex items-end justify-between gap-4 mb-6">
+      {/* Page Header */}
+      <header className="flex items-start sm:items-end justify-between gap-4 mb-6">
         <div>
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#4F6354] dark:text-[#8FB49B] mb-1">
-            <span className="w-3 h-[1.5px] bg-[#19422D] dark:bg-[#6EE7A8] inline-block" aria-hidden="true" />
-            <span>Reference Library</span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#142018] dark:text-[#ECF2EE]">
             Files
           </h1>
@@ -241,14 +237,19 @@ export const FilesListPage: React.FC = () => {
           onAction={clearFilters}
         />
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-in fade-in duration-200">
-          {filteredFiles.map((file) => (
-            <FileCard
-              key={file.id}
-              item={file}
-              onClick={() => navigate(`/files/${file.id}`)}
-            />
-          ))}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 animate-in fade-in duration-200">
+          {filteredFiles.map((file) => {
+            const catName = file.category || (file.categories && file.categories[0]);
+            const catColor = categories.find((c) => c.name === catName)?.color;
+            return (
+              <FileCard
+                key={file.id}
+                item={file}
+                categoryColor={catColor}
+                onClick={() => navigate(`/files/${file.id}`)}
+              />
+            );
+          })}
         </div>
       ) : (
         <div className="bg-white dark:bg-[#17221C] rounded-xl border border-[#E4E6DE] dark:border-[#28362D] divide-y divide-[#ECEEE7] dark:divide-[#26362C] overflow-hidden shadow-xs animate-in fade-in duration-200">

@@ -247,11 +247,9 @@ export const ContentDetailPage: React.FC = () => {
       {isEditing ? (
         <div className="flex flex-col gap-5">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#4F6354] dark:text-[#8FB49B] mb-1">
-              <span className="w-3 h-[1.5px] bg-[#19422D] dark:bg-[#6EE7A8] inline-block" aria-hidden="true" />
-              <span>Edit Mode</span>
-            </div>
-            <h1 className="text-2xl font-bold text-[#142018] dark:text-[#ECF2EE]">Edit Content</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#142018] dark:text-[#ECF2EE]">
+              Edit Content
+            </h1>
           </div>
           <ContentForm
             initialValues={item}
@@ -265,13 +263,9 @@ export const ContentDetailPage: React.FC = () => {
         </div>
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Header Section matching Dayline Detail Screen */}
+          {/* Header Section */}
           <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#4F6354] dark:text-[#8FB49B] mb-1.5">
-                <span className="w-3 h-[1.5px] bg-[#19422D] dark:bg-[#6EE7A8] inline-block" aria-hidden="true" />
-                <span>Content Workspace</span>
-              </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-[#142018] dark:text-[#ECF2EE] tracking-tight break-words">
                 {item.title}
               </h1>

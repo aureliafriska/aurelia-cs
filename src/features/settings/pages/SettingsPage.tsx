@@ -75,17 +75,15 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col min-w-0 p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full">
-      <header className="mb-6">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#4F6354] dark:text-[#8FB49B] mb-1">
-          <span className="w-3 h-[1.5px] bg-[#19422D] dark:bg-[#6EE7A8] inline-block" aria-hidden="true" />
-          <span>Workspace Preferences</span>
+      <header className="flex items-start sm:items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#142018] dark:text-[#ECF2EE]">
+            Settings
+          </h1>
+          <p className="text-xs sm:text-sm text-[#5A665E] dark:text-[#98A89E] mt-1">
+            Manage your account, display theme, notification alerts, and publishing timezone.
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#142018] dark:text-[#ECF2EE]">
-          Settings
-        </h1>
-        <p className="text-xs sm:text-sm text-[#5A665E] dark:text-[#98A89E] mt-1">
-          Manage your account, display theme, notification alerts, and publishing timezone.
-        </p>
       </header>
 
       <div className="flex flex-col gap-5">
