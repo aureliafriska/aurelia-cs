@@ -1,0 +1,151 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global catchall
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health check endpoint for connection test
+    match /test/connection {
+      allow get: if true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidContentItem(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 300
+        && data.status in ['draft', 'scheduled', 'live']
+        && data.checklist is list
+        && data.checklist.size() <= 50
+        && (!('customFieldValues' in data) || (data.customFieldValues is map && data.customFieldValues.size() <= 50));
+    }
+
+    function isValidCustomField(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 100
+        && data.type in ['text', 'textarea', 'link', 'links', 'select', 'radio', 'checkbox', 'checkboxes', 'number', 'date']
+        && data.order is number
+        && (!('options' in data) || (data.options is list && data.options.size() <= 50 && (data.options.size() == 0 || data.options[0] is string)))
+        && (!('placeholder' in data) || (data.placeholder is string && data.placeholder.size() <= 200))
+        && (!('helperText' in data) || (data.helperText is string && data.helperText.size() <= 300))
+        && (!('required' in data) || data.required is bool)
+        && (!('showInList' in data) || data.showInList is bool);
+    }
+
+    function isValidFileItem(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 300
+        && (!('categories' in data) || (data.categories is list && data.categories.size() <= 20 && (data.categories.size() == 0 || data.categories[0] is string)));
+    }
+
+    function isValidCategory(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && (!('color' in data) || (data.color is string && data.color.size() <= 64))
+        && (!('order' in data) || data.order is number);
+    }
+
+    function isValidFormSettings(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.builtInFields is list
+        && data.builtInFields.size() <= 30
+        && data.todoPresets is list
+        && data.todoPresets.size() <= 50;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId)
+        && request.resource.data.userId == request.auth.uid;
+      allow update: if isOwner(userId) && isValidId(userId)
+        && request.resource.data.userId == request.auth.uid
+        && (!('userId' in resource.data) || request.resource.data.userId == resource.data.userId);
+      allow delete: if false;
+
+      match /contentItems/{contentId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(contentId)
+          && isValidContentItem(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidId(contentId)
+          && isValidContentItem(request.resource.data)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isOwner(userId) && isValidId(contentId);
+      }
+
+      match /customFields/{fieldId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(fieldId)
+          && isValidCustomField(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidId(fieldId)
+          && isValidCustomField(request.resource.data)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isOwner(userId) && isValidId(fieldId);
+      }
+
+      match /fileItems/{fileId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(fileId)
+          && isValidFileItem(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidId(fileId)
+          && isValidFileItem(request.resource.data)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isOwner(userId) && isValidId(fileId);
+      }
+
+      match /categories/{categoryId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(categoryId)
+          && isValidCategory(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidId(categoryId)
+          && isValidCategory(request.resource.data)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /formSettings/{settingId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(settingId)
+          && isValidFormSettings(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidId(settingId)
+          && isValidFormSettings(request.resource.data)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+    }
+  }
+}

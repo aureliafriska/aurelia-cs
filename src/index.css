@@ -1,0 +1,238 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Dayline-inspired Tailwind Design Tokens */
+:root {
+  /* Light Mode (Default) - Warm Alabaster Canvas & Deep Forest Green */
+  --color-primary: #19422D;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #E9F1E5;
+  --color-on-primary-container: #19422D;
+
+  --color-secondary-container: #EBF2E7;
+  --color-on-secondary-container: #19422D;
+
+  --color-error: #C62828;
+  --color-error-container: #FDECEA;
+  --color-on-error-container: #8E1B1B;
+
+  --color-background: #F6F6F0;
+  --color-on-background: #142018;
+  --color-surface: #F6F6F0;
+  --color-on-surface: #142018;
+  --color-surface-dim: #ECEEE6;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F9FAF6;
+  --color-surface-container: #FFFFFF;
+  --color-surface-container-high: #F3F5EF;
+  --color-surface-container-highest: #EAECE4;
+  --color-on-surface-variant: #5A665E;
+
+  --color-outline: #D2D7CB;
+  --color-outline-variant: #E4E6DE;
+
+  /* Status Colors */
+  --status-draft-bg: #FCF3DE;
+  --status-draft-text: #8F5C00;
+  --status-draft-border: #F0DCAA;
+
+  --status-scheduled-bg: #EBF2FB;
+  --status-scheduled-text: #22508C;
+  --status-scheduled-border: #C9DCF5;
+
+  --status-live-bg: #E9F4EA;
+  --status-live-text: #1B5E31;
+  --status-live-border: #C4E0C8;
+}
+
+.dark {
+  /* Night Mode - Deep Forest Slate */
+  --color-primary: #6EE7A8;
+  --color-on-primary: #0B2618;
+  --color-primary-container: #1D3E2C;
+  --color-on-primary-container: #C7F5DA;
+
+  --color-secondary-container: #1F3529;
+  --color-on-secondary-container: #C7E8D3;
+
+  --color-error: #F87171;
+  --color-error-container: #451618;
+  --color-on-error-container: #FCA5A5;
+
+  --color-background: #0F1713;
+  --color-on-background: #ECF2EE;
+  --color-surface: #0F1713;
+  --color-on-surface: #ECF2EE;
+  --color-surface-dim: #0B110E;
+  --color-surface-container-lowest: #0B110E;
+  --color-surface-container-low: #141E19;
+  --color-surface-container: #17221C;
+  --color-surface-container-high: #1E2C24;
+  --color-surface-container-highest: #27372E;
+  --color-on-surface-variant: #98A89E;
+
+  --color-outline: rgba(236, 242, 238, 0.18);
+  --color-outline-variant: rgba(236, 242, 238, 0.09);
+
+  /* Status Colors */
+  --status-draft-bg: #362812;
+  --status-draft-text: #FCD34D;
+  --status-draft-border: rgba(252, 211, 77, 0.24);
+
+  --status-scheduled-bg: #172B44;
+  --status-scheduled-text: #93C5FD;
+  --status-scheduled-border: rgba(147, 197, 253, 0.24);
+
+  --status-live-bg: #133120;
+  --status-live-text: #86EFAC;
+  --status-live-border: rgba(134, 239, 172, 0.24);
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-outline: var(--color-outline);
+  --color-outline-variant: var(--color-outline-variant);
+  --color-primary: var(--color-primary);
+  --color-primary-container: var(--color-primary-container);
+  --color-on-primary: var(--color-on-primary);
+  --color-on-primary-container: var(--color-on-primary-container);
+  --color-secondary-container: var(--color-secondary-container);
+  --color-on-secondary-container: var(--color-on-secondary-container);
+  --color-surface: var(--color-surface);
+  --color-surface-dim: var(--color-surface-dim);
+  --color-surface-container: var(--color-surface-container);
+  --color-surface-container-low: var(--color-surface-container-low);
+  --color-surface-container-high: var(--color-surface-container-high);
+  --color-surface-container-highest: var(--color-surface-container-highest);
+  --color-on-surface: var(--color-on-surface);
+  --color-on-surface-variant: var(--color-on-surface-variant);
+  --color-error: var(--color-error);
+  --color-error-container: var(--color-error-container);
+  --color-on-error-container: var(--color-on-error-container);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-on-background);
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  .bg-surface {
+    background-color: var(--color-surface);
+  }
+  .bg-surface-dim {
+    background-color: var(--color-surface-dim);
+  }
+  .bg-surface-container-lowest {
+    background-color: var(--color-surface-container-lowest);
+  }
+  .bg-surface-container-low {
+    background-color: var(--color-surface-container-low);
+  }
+  .bg-surface-container {
+    background-color: var(--color-surface-container);
+  }
+  .bg-surface-container-high {
+    background-color: var(--color-surface-container-high);
+  }
+  .bg-surface-container-highest {
+    background-color: var(--color-surface-container-highest);
+  }
+
+  .text-on-surface {
+    color: var(--color-on-surface);
+  }
+  .text-on-surface-variant {
+    color: var(--color-on-surface-variant);
+  }
+
+  .bg-primary {
+    background-color: var(--color-primary);
+  }
+  .text-primary {
+    color: var(--color-primary);
+  }
+  .text-on-primary {
+    color: var(--color-on-primary);
+  }
+  .bg-primary-container {
+    background-color: var(--color-primary-container);
+  }
+  .text-on-primary-container {
+    color: var(--color-on-primary-container);
+  }
+
+  .bg-secondary-container {
+    background-color: var(--color-secondary-container);
+  }
+  .text-on-secondary-container {
+    color: var(--color-on-secondary-container);
+  }
+
+  .border-outline {
+    border-color: var(--color-outline);
+  }
+  .border-outline-variant {
+    border-color: var(--color-outline-variant);
+  }
+
+  .bg-error-container {
+    background-color: var(--color-error-container);
+  }
+  .text-on-error-container {
+    color: var(--color-on-error-container);
+  }
+  .text-error {
+    color: var(--color-error);
+  }
+
+  /* Status Badges */
+  .badge-draft {
+    background-color: var(--status-draft-bg);
+    color: var(--status-draft-text);
+    border: 1px solid var(--status-draft-border);
+  }
+  .badge-scheduled {
+    background-color: var(--status-scheduled-bg);
+    color: var(--status-scheduled-text);
+    border: 1px solid var(--status-scheduled-border);
+  }
+  .badge-live {
+    background-color: var(--status-live-bg);
+    color: var(--status-live-text);
+    border: 1px solid var(--status-live-border);
+  }
+}
+
+/* Mobile Safe Areas for Capacitor */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.safe-left {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.safe-right {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-outline);
+  border-radius: 9999px;
+}

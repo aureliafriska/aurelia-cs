@@ -1,0 +1,8 @@
+{
+  "name": "Personal Content Scheduler",
+  "description": "Organize content ideas, track publishing tasks, and manage publication schedules across TikTok, YouTube, and Discord.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

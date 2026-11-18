@@ -1,0 +1,346 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile settings including display timezone and theme preferences",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "maxLength": 128
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar photo URL",
+          "maxLength": 1024
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Configured user timezone e.g. Asia/Jakarta",
+          "maxLength": 64
+        },
+        "theme": {
+          "type": "string",
+          "description": "Selected theme mode (night or light)",
+          "enum": ["night", "light"],
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of last settings update"
+        }
+      },
+      "required": ["userId"]
+    },
+    "ChecklistItem": {
+      "title": "ChecklistItem",
+      "description": "Individual checklist task for content publishing",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "label", "completed", "isDefault"]
+    },
+    "ContentItem": {
+      "title": "ContentItem",
+      "description": "Content publication item containing metadata, links, checklist, custom field values, and scheduling timestamps",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "tiktokLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "youtubeLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "scheduled", "live"]
+        },
+        "scheduledAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "checklist": {
+          "type": "array"
+        },
+        "alightMotionLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "creatorLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "others": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "customFieldValues": {
+          "type": "object"
+        },
+        "reminderEnabled": {
+          "type": "boolean"
+        },
+        "reminderMinutesBefore": {
+          "type": "number"
+        },
+        "reminderUpdatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "ownerId", "title", "status", "timezone", "checklist"]
+    },
+    "CustomField": {
+      "title": "CustomField",
+      "description": "User-defined custom field schema for the content form",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "type": {
+          "type": "string",
+          "enum": ["text", "textarea", "link", "links", "select", "radio", "checkbox", "checkboxes", "number", "date"]
+        },
+        "placeholder": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "helperText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "options": {
+          "type": "array"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "showInList": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "ownerId", "label", "type", "order"]
+    },
+    "CategoryItem": {
+      "title": "CategoryItem",
+      "description": "Shared category for organizing reference files and content items",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "order": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "ownerId", "name"]
+    },
+    "FileItem": {
+      "title": "FileItem",
+      "description": "Reusable reference record storing links, Alight Motion projects, creator profiles, and categories",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "alightMotionLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "creatorLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "categories": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "ownerId", "title"]
+    },
+    "ContentFormSettings": {
+      "title": "ContentFormSettings",
+      "description": "User configuration for built-in content form fields and default To-Do items",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "builtInFields": {
+          "type": "array"
+        },
+        "todoPresets": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "ownerId", "builtInFields", "todoPresets"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile data and preferences like timezone and theme"
+    },
+    "/users/{userId}/contentItems/{contentId}": {
+      "schema": "ContentItem",
+      "description": "Content documents owned by the user"
+    },
+    "/users/{userId}/customFields/{fieldId}": {
+      "schema": "CustomField",
+      "description": "User-defined custom form fields for content items"
+    },
+    "/users/{userId}/fileItems/{fileId}": {
+      "schema": "FileItem",
+      "description": "Reference file documents owned by the user"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": "CategoryItem",
+      "description": "Shared categories owned by the user"
+    },
+    "/users/{userId}/formSettings/{settingId}": {
+      "schema": "ContentFormSettings",
+      "description": "Built-in form field settings and default To-Do presets owned by the user"
+    }
+  }
+}
