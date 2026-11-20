@@ -107,6 +107,9 @@ export const FilesListPage: React.FC = () => {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#142018] dark:text-[#ECF2EE]">
             Files
           </h1>
+          <p className="text-xs sm:text-sm text-[#5A665E] dark:text-[#98A89E] mt-1">
+            Organize Alight Motion links, creator profiles, and reference assets.
+          </p>
         </div>
 
         <Button

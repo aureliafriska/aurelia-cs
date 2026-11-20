@@ -4,6 +4,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useSettings, COMMON_TIMEZONES } from '../../../context/SettingsContext';
 import { Button } from '../../../components/ui/Buttons';
 import { ConfirmDialog } from '../../../components/ui/Dialog';
+import { PWAInstallCard } from '../../../components/pwa/PWAInstallCard';
 import {
   getNotificationPermission,
   requestNotificationPermission,
@@ -316,6 +317,9 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
         </section>
+
+        {/* Mobile Home Screen Shortcut (PWA Install) */}
+        <PWAInstallCard />
 
         {/* Capacitor Android Packaging Guide */}
         <section className="bg-white dark:bg-[#17221C] rounded-xl p-5 sm:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-3">
