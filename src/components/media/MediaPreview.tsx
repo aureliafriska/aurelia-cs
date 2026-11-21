@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
-  getPrimaryMediaSource,
+  isValidWebUrl,
+  parseTikTokUrl,
+  parseYouTubeUrl,
   fetchTikTokOEmbed,
+  MediaSourceInfo,
   TikTokOEmbedResponse,
 } from '../../lib/media';
 import { PlatformBadge } from '../ui/Badges';
@@ -20,48 +23,110 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   size = 'detail',
   className = '',
 }) => {
-  const mediaSource = getPrimaryMediaSource(tiktokLink, youtubeLink);
+  const tiktokSource = useMemo<MediaSourceInfo | null>(() => {
+    if (!isValidWebUrl(tiktokLink)) return null;
+    return (
+      parseTikTokUrl(tiktokLink) || {
+        platform: 'tiktok',
+        originalUrl: tiktokLink!.trim(),
+        aspectRatio: '9:16',
+      }
+    );
+  }, [tiktokLink]);
 
-  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const youtubeSource = useMemo<MediaSourceInfo | null>(() => {
+    if (!isValidWebUrl(youtubeLink)) return null;
+    return (
+      parseYouTubeUrl(youtubeLink) || {
+        platform: 'youtube',
+        originalUrl: youtubeLink!.trim(),
+        aspectRatio: '16:9',
+      }
+    );
+  }, [youtubeLink]);
+
+  const [tiktokThumbUrl, setTiktokThumbUrl] = useState<string | null>(null);
   const [tiktokData, setTiktokData] = useState<TikTokOEmbedResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [hasError, setHasError] = useState<boolean>(false);
+  const [tiktokStatus, setTiktokStatus] = useState<'idle' | 'loading' | 'success' | 'failed'>('idle');
+  const [hasImageError, setHasImageError] = useState<boolean>(false);
   const [isPlayingEmbed, setIsPlayingEmbed] = useState<boolean>(false);
 
-  useEffect(() => {
-    setIsPlayingEmbed(false);
-    setHasError(false);
+  const tiktokUrl = tiktokSource?.originalUrl || null;
 
-    if (!mediaSource) {
-      setThumbnailUrl(null);
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!tiktokUrl) {
+      setTiktokThumbUrl(null);
       setTiktokData(null);
-      setIsLoading(false);
+      setTiktokStatus('idle');
       return;
     }
 
-    if (mediaSource.platform === 'youtube') {
-      setIsLoading(false);
-      setThumbnailUrl(mediaSource.thumbnailUrl || null);
-    } else if (mediaSource.platform === 'tiktok') {
-      setIsLoading(true);
-      fetchTikTokOEmbed(mediaSource.originalUrl)
-        .then((data) => {
-          if (data && data.thumbnail_url) {
-            setThumbnailUrl(data.thumbnail_url);
-            setTiktokData(data);
-          } else {
-            setThumbnailUrl(null);
-          }
-        })
-        .catch(() => {
-          setThumbnailUrl(null);
-          setHasError(true);
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
+    setTiktokStatus('loading');
+    setTiktokThumbUrl(null);
+    setTiktokData(null);
+
+    fetchTikTokOEmbed(tiktokUrl)
+      .then((data) => {
+        if (cancelled) return;
+        if (data && data.thumbnail_url) {
+          setTiktokThumbUrl(data.thumbnail_url);
+          setTiktokData(data);
+          setTiktokStatus('success');
+        } else {
+          setTiktokThumbUrl(null);
+          setTiktokData(null);
+          setTiktokStatus('failed');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTiktokThumbUrl(null);
+        setTiktokData(null);
+        setTiktokStatus('failed');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tiktokUrl]);
+
+  // If TikTok is present and fails/is restricted, automatically replace with YouTube when available
+  const mediaSource: MediaSourceInfo | null = useMemo(() => {
+    if (tiktokSource) {
+      if (tiktokStatus === 'failed' && youtubeSource) {
+        return youtubeSource;
+      }
+      return tiktokSource;
     }
-  }, [mediaSource?.platform, mediaSource?.originalUrl]);
+    return youtubeSource;
+  }, [tiktokSource, tiktokStatus, youtubeSource]);
+
+  const activePlatform = mediaSource?.platform || null;
+  const activeUrl = mediaSource?.originalUrl || null;
+
+  useEffect(() => {
+    setHasImageError(false);
+    setIsPlayingEmbed(false);
+  }, [activePlatform, activeUrl]);
+
+  const isLoading = mediaSource?.platform === 'tiktok' && tiktokStatus === 'loading';
+  const thumbnailUrl =
+    mediaSource?.platform === 'youtube'
+      ? mediaSource.thumbnailUrl || null
+      : mediaSource?.platform === 'tiktok'
+      ? tiktokThumbUrl
+      : null;
+
+  const handleImageLoadError = () => {
+    if (mediaSource?.platform === 'tiktok') {
+      setTiktokThumbUrl(null);
+      setTiktokStatus('failed');
+    } else {
+      setHasImageError(true);
+    }
+  };
 
   if (!mediaSource) {
     if (size === 'compact') return null;
@@ -89,12 +154,12 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
         className={`relative w-12 h-12 rounded-lg overflow-hidden bg-[#F1F3EC] dark:bg-[#1E2C24] border border-[#E4E6DE] dark:border-[#28362D] shrink-0 flex items-center justify-center group ${className}`}
         title={`Preview: ${mediaSource.platform === 'tiktok' ? 'TikTok' : 'YouTube'}`}
       >
-        {thumbnailUrl && !hasError ? (
+        {thumbnailUrl && !hasImageError ? (
           <img
             src={thumbnailUrl}
             alt={`${mediaSource.platform} preview`}
             loading="lazy"
-            onError={() => setHasError(true)}
+            onError={handleImageLoadError}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
@@ -126,12 +191,12 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-lg bg-[#EAECE4] dark:bg-[#1E2C24] overflow-hidden shrink-0 flex items-center justify-center border border-[#DCE0D5] dark:border-[#2B3B31]">
-            {thumbnailUrl && !hasError ? (
+            {thumbnailUrl && !hasImageError ? (
               <img
                 src={thumbnailUrl}
                 alt="Preview"
                 className="w-full h-full object-cover"
-                onError={() => setHasError(true)}
+                onError={handleImageLoadError}
               />
             ) : (
               <Film className="w-4 h-4 text-[#5A665E] dark:text-[#98A89E]" />
@@ -145,7 +210,9 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
               </span>
             </div>
             <span className="text-xs text-[#142018] dark:text-[#ECF2EE] font-medium truncate mt-0.5">
-              {tiktokData?.title || mediaSource.originalUrl}
+              {mediaSource.platform === 'tiktok' && tiktokData?.title
+                ? tiktokData.title
+                : mediaSource.originalUrl}
             </span>
           </div>
         </div>
@@ -168,7 +235,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     <div
       className={`bg-[#F6F7F2] dark:bg-[#141E19] rounded-xl p-4 sm:p-5 border border-[#E4E6DE] dark:border-[#28362D] flex flex-col gap-3 ${className}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <PlatformBadge platform={mediaSource.platform} />
           <span className="text-xs text-[#5A665E] dark:text-[#98A89E] font-medium">
@@ -221,7 +288,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
               <div className="w-6 h-6 border-2 border-[#19422D] dark:border-[#6EE7A8] border-t-transparent rounded-full animate-spin" />
               <span className="text-xs text-[#5A665E] dark:text-[#98A89E]">Loading preview...</span>
             </div>
-          ) : thumbnailUrl && !hasError ? (
+          ) : thumbnailUrl && !hasImageError ? (
             <div
               onClick={handleOpenOriginal}
               className="relative w-full h-full cursor-pointer group flex items-center justify-center bg-black/20"
@@ -229,7 +296,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
               <img
                 src={thumbnailUrl}
                 alt="Video thumbnail"
-                onError={() => setHasError(true)}
+                onError={handleImageLoadError}
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
               />
 
@@ -282,7 +349,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
         </div>
       </div>
 
-      {tiktokData?.title && (
+      {mediaSource.platform === 'tiktok' && tiktokData?.title && (
         <p className="text-xs text-[#5A665E] dark:text-[#98A89E] text-center px-4 italic line-clamp-2">
           "{tiktokData.title}"
         </p>

@@ -32,6 +32,7 @@ service cloud.firestore {
         && data.status in ['draft', 'scheduled', 'live']
         && data.checklist is list
         && data.checklist.size() <= 50
+        && (!('sourceVtLink' in data) || (data.sourceVtLink is string && data.sourceVtLink.size() <= 2048))
         && (!('customFieldValues' in data) || (data.customFieldValues is map && data.customFieldValues.size() <= 50));
     }
 

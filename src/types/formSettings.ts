@@ -3,6 +3,7 @@ import type { ChecklistItem } from './content';
 export type BuiltInFieldKey =
   | 'title'
   | 'description'
+  | 'sourceVtLink'
   | 'tiktokLink'
   | 'youtubeLink'
   | 'mediaPreview'
@@ -41,7 +42,7 @@ export interface TodoPresetItem {
   linkedFieldRequired?: boolean;
 }
 
-export const FORM_SETTINGS_SCHEMA_VERSION = 3;
+export const FORM_SETTINGS_SCHEMA_VERSION = 4;
 
 export interface ContentFormSettings {
   id: string;
@@ -57,8 +58,9 @@ export const LOCKED_REQUIRED_FIELDS: BuiltInFieldKey[] = ['title', 'status'];
 export const SUPPORTS_PLACEHOLDER_FIELDS: BuiltInFieldKey[] = [
   'title',
   'description',
-  'alightMotionLink',
+  'sourceVtLink',
   'creatorLink',
+  'alightMotionLink',
   'tiktokLink',
   'youtubeLink',
   'others',
@@ -66,8 +68,9 @@ export const SUPPORTS_PLACEHOLDER_FIELDS: BuiltInFieldKey[] = [
 ];
 export const SUPPORTS_REQUIRED_FIELDS: BuiltInFieldKey[] = [
   'description',
-  'alightMotionLink',
+  'sourceVtLink',
   'creatorLink',
+  'alightMotionLink',
   'tiktokLink',
   'youtubeLink',
   'category',
@@ -76,8 +79,9 @@ export const SUPPORTS_REQUIRED_FIELDS: BuiltInFieldKey[] = [
 ];
 export const SUPPORTS_LIST_TOGGLE_FIELDS: BuiltInFieldKey[] = [
   'description',
-  'alightMotionLink',
+  'sourceVtLink',
   'creatorLink',
+  'alightMotionLink',
   'tiktokLink',
   'youtubeLink',
   'category',
@@ -89,8 +93,9 @@ export const SUPPORTS_LIST_TOGGLE_FIELDS: BuiltInFieldKey[] = [
 export const TODO_LINKABLE_BUILT_IN_KEYS: BuiltInFieldKey[] = [
   'tiktokLink',
   'youtubeLink',
-  'alightMotionLink',
+  'sourceVtLink',
   'creatorLink',
+  'alightMotionLink',
   'description',
   'category',
   'others',
@@ -119,14 +124,13 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     order: 1,
   },
   {
-    key: 'alightMotionLink',
-    label: 'Alight Motion Link',
+    key: 'sourceVtLink',
+    label: 'Source VT Link',
     section: 'info',
     visible: true,
     required: false,
     showInList: false,
-    placeholder: 'https://alight.link/...',
-    helperText: 'Link to project preset, XML, or template',
+    placeholder: 'https://vt.tiktok.com/...',
     order: 2,
   },
   {
@@ -140,13 +144,24 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     order: 3,
   },
   {
+    key: 'alightMotionLink',
+    label: 'Alight Motion Link',
+    section: 'info',
+    visible: true,
+    required: false,
+    showInList: false,
+    placeholder: 'https://alight.link/...',
+    helperText: 'Link to project preset, XML, or template',
+    order: 4,
+  },
+  {
     key: 'status',
     label: 'Publication Status',
     section: 'schedule',
     visible: true,
     required: true,
     showInList: true,
-    order: 4,
+    order: 5,
   },
   {
     key: 'todo',
@@ -156,7 +171,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: true,
     helperText: 'Track tasks for this content. Default items can be configured in Form Settings.',
-    order: 5,
+    order: 6,
   },
   {
     key: 'tiktokLink',
@@ -166,7 +181,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: false,
     placeholder: 'https://www.tiktok.com/@user/video/...',
-    order: 6,
+    order: 7,
   },
   {
     key: 'youtubeLink',
@@ -176,7 +191,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: false,
     placeholder: 'https://www.youtube.com/watch?v=...',
-    order: 7,
+    order: 8,
   },
   {
     key: 'mediaPreview',
@@ -185,7 +200,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     visible: true,
     required: false,
     showInList: false,
-    order: 8,
+    order: 9,
   },
   {
     key: 'category',
@@ -194,7 +209,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     visible: true,
     required: false,
     showInList: true,
-    order: 9,
+    order: 10,
   },
   {
     key: 'others',
@@ -204,7 +219,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: false,
     placeholder: 'Additional URLs, asset folders, audio links, or references (one per line)...',
-    order: 10,
+    order: 11,
   },
   {
     key: 'notes',
@@ -214,7 +229,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: false,
     placeholder: 'Production details, tags to use, sound choices, task reminders...',
-    order: 11,
+    order: 12,
   },
   {
     key: 'reminder',
@@ -223,7 +238,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     visible: true,
     required: false,
     showInList: false,
-    order: 12,
+    order: 13,
   },
 ];
 
@@ -273,7 +288,8 @@ export function mergeWithDefaultFormSettings(
   if (!saved) return defaults;
 
   const isLegacyV1 = !saved.schemaVersion || saved.schemaVersion < 2;
-  const isLegacyV2 = !saved.schemaVersion || saved.schemaVersion < FORM_SETTINGS_SCHEMA_VERSION;
+  const isLegacyV2 = !saved.schemaVersion || saved.schemaVersion < 3;
+  const isLegacyV3 = !saved.schemaVersion || saved.schemaVersion < FORM_SETTINGS_SCHEMA_VERSION;
 
   const savedMap = new Map<BuiltInFieldKey, BuiltInFieldConfig>();
   if (Array.isArray(saved.builtInFields)) {
@@ -296,7 +312,7 @@ export function mergeWithDefaultFormSettings(
       resolvedLabel = def.label;
     }
 
-    const resolvedOrder = isLegacyV2
+    const resolvedOrder = isLegacyV3
       ? def.order
       : typeof override.order === 'number'
       ? override.order

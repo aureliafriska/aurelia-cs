@@ -16,6 +16,7 @@ export interface ContentItem {
   ownerId: string;
   title: string;
   description?: string;
+  sourceVtLink?: string;
   tiktokLink?: string;
   youtubeLink?: string;
   status: ContentStatus;

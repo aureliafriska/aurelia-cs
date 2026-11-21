@@ -173,6 +173,9 @@ export async function createContentItem(userId: string, itemData: ContentFormDat
   const newItem: ContentItem = {
     ...itemData,
     title: itemData.title.trim().slice(0, 300),
+    ...(itemData.sourceVtLink !== undefined
+      ? { sourceVtLink: itemData.sourceVtLink.trim().slice(0, 2048) }
+      : {}),
     checklist: Array.isArray(itemData.checklist) ? itemData.checklist.slice(0, 50) : [],
     id: contentId,
     ownerId: userId,
@@ -202,6 +205,9 @@ export async function updateContentItem(
     const boundedData = {
       ...itemData,
       ...(itemData.title !== undefined ? { title: itemData.title.trim().slice(0, 300) } : {}),
+      ...(itemData.sourceVtLink !== undefined
+        ? { sourceVtLink: itemData.sourceVtLink.trim().slice(0, 2048) }
+        : {}),
       ...(itemData.checklist !== undefined ? { checklist: itemData.checklist.slice(0, 50) } : {}),
     };
     const sanitized = sanitizeForFirestore({

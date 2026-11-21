@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ContentFormData,
   ContentItem,
@@ -44,6 +44,9 @@ interface ContentFormProps {
   onSubmit: (data: ContentFormData) => Promise<void>;
   onCancel: () => void;
   onDelete?: () => void;
+  onDirtyChange?: (isDirty: boolean) => void;
+  onValidationError?: () => void;
+  formRef?: React.RefObject<HTMLFormElement | null>;
   isEditing?: boolean;
   isSubmitting: boolean;
   submitLabel?: string;
@@ -65,6 +68,9 @@ export const ContentForm: React.FC<ContentFormProps> = ({
   onSubmit,
   onCancel,
   onDelete,
+  onDirtyChange,
+  onValidationError,
+  formRef,
   isEditing = false,
   isSubmitting,
   submitLabel = 'Save Content',
@@ -75,6 +81,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
   // Core fields
   const [title, setTitle] = useState(initialValues?.title || '');
   const [description, setDescription] = useState(initialValues?.description || '');
+  const [sourceVtLink, setSourceVtLink] = useState(initialValues?.sourceVtLink || '');
   const [tiktokLink, setTiktokLink] = useState(initialValues?.tiktokLink || '');
   const [youtubeLink, setYoutubeLink] = useState(initialValues?.youtubeLink || '');
   const [status, setStatus] = useState<ContentStatus>(initialValues?.status || 'draft');
@@ -189,6 +196,109 @@ export const ContentForm: React.FC<ContentFormProps> = ({
       unsubFormSettings();
     };
   }, [user, isEditing, initialValues?.checklist, checklistTouched]);
+
+  const initialSnapshot = useMemo(() => {
+    const initScheduled = toInputDateTimeValue(initialValues?.scheduledAt || initialDate);
+    const initPublished = toInputDateTimeValue(
+      initialValues?.publishedAt || initialValues?.scheduledAt || initialDate
+    );
+    const initChecklist = (initialValues?.checklist || createDefaultChecklist()).map((t) => ({
+      id: t.id,
+      label: t.label,
+      completed: Boolean(t.completed),
+    }));
+    const initReminderEnabled =
+      initialValues?.reminderEnabled !== undefined
+        ? Boolean(initialValues.reminderEnabled)
+        : initialValues?.status === 'scheduled';
+    const initCustom = Object.fromEntries(
+      Object.entries(initialValues?.customFieldValues || {}).sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    );
+
+    return JSON.stringify({
+      title: initialValues?.title || '',
+      description: initialValues?.description || '',
+      sourceVtLink: initialValues?.sourceVtLink || '',
+      tiktokLink: initialValues?.tiktokLink || '',
+      youtubeLink: initialValues?.youtubeLink || '',
+      status: initialValues?.status || 'draft',
+      scheduledInput: initScheduled,
+      publishedInput: initPublished,
+      checklist: initChecklist,
+      alightMotionLink: initialValues?.alightMotionLink || '',
+      creatorLink: initialValues?.creatorLink || '',
+      others: initialValues?.others || '',
+      notes: initialValues?.notes || '',
+      category: initialValues?.category || '',
+      reminderEnabled: initReminderEnabled,
+      reminderMinutesBefore:
+        initialValues?.reminderMinutesBefore ?? DEFAULT_REMINDER_MINUTES,
+      customFieldValues: initCustom,
+    });
+  }, [initialValues, initialDate]);
+
+  useEffect(() => {
+    if (!onDirtyChange) return;
+    const currentChecklist = checklist.map((t) => ({
+      id: t.id,
+      label: t.label,
+      completed: Boolean(t.completed),
+    }));
+    const currentCustom = Object.fromEntries(
+      Object.entries(customFieldValues)
+        .filter(([, val]) => {
+          if (val === undefined || val === null || val === '') return false;
+          if (Array.isArray(val) && val.length === 0) return false;
+          if (typeof val === 'boolean' && !val) return false;
+          return true;
+        })
+        .sort(([a], [b]) => a.localeCompare(b))
+    );
+
+    const currentSnapshot = JSON.stringify({
+      title,
+      description,
+      sourceVtLink,
+      tiktokLink,
+      youtubeLink,
+      status,
+      scheduledInput,
+      publishedInput,
+      checklist: currentChecklist,
+      alightMotionLink,
+      creatorLink,
+      others,
+      notes,
+      category: category || '',
+      reminderEnabled,
+      reminderMinutesBefore,
+      customFieldValues: currentCustom,
+    });
+
+    onDirtyChange(currentSnapshot !== initialSnapshot);
+  }, [
+    onDirtyChange,
+    initialSnapshot,
+    title,
+    description,
+    sourceVtLink,
+    tiktokLink,
+    youtubeLink,
+    status,
+    scheduledInput,
+    publishedInput,
+    checklist,
+    alightMotionLink,
+    creatorLink,
+    others,
+    notes,
+    category,
+    reminderEnabled,
+    reminderMinutesBefore,
+    customFieldValues,
+  ]);
 
   const handleCreateCategory = async (name: string) => {
     if (!user) return;
@@ -325,6 +435,8 @@ export const ContentForm: React.FC<ContentFormProps> = ({
       return val !== undefined && val !== null && String(val).trim() !== '';
     }
     switch (linkKey as BuiltInFieldKey) {
+      case 'sourceVtLink':
+        return Boolean(sourceVtLink.trim());
       case 'tiktokLink':
         return Boolean(tiktokLink.trim());
       case 'youtubeLink':
@@ -360,6 +472,15 @@ export const ContentForm: React.FC<ContentFormProps> = ({
       newErrors.description = descReq.viaTodo
         ? `${fieldMap.description.label} is required after checking "${descReq.viaTodo}"`
         : `${fieldMap.description.label} is required`;
+    }
+
+    const sourceVtReq = isBuiltInRequiredActive('sourceVtLink');
+    if (sourceVtReq.required && !sourceVtLink.trim()) {
+      newErrors.sourceVtLink = sourceVtReq.viaTodo
+        ? `${fieldMap.sourceVtLink.label} is required after checking "${sourceVtReq.viaTodo}"`
+        : `${fieldMap.sourceVtLink.label} is required`;
+    } else if (sourceVtLink.trim() && !isValidUrl(sourceVtLink)) {
+      newErrors.sourceVtLink = 'Enter a valid URL starting with http:// or https://';
     }
 
     const tiktokReq = isBuiltInRequiredActive('tiktokLink');
@@ -481,7 +602,11 @@ export const ContentForm: React.FC<ContentFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate() || isSubmitting) return;
+    if (!validate()) {
+      onValidationError?.();
+      return;
+    }
+    if (isSubmitting) return;
 
     let finalScheduledAt: string | null = null;
     let finalPublishedAt: string | null = null;
@@ -535,6 +660,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
       reminderUpdatedAt: new Date().toISOString(),
       customFieldValues: cleanedCustomValues,
       ...(description.trim() ? { description: description.trim() } : {}),
+      ...(sourceVtLink.trim() ? { sourceVtLink: sourceVtLink.trim() } : {}),
       ...(tiktokLink.trim() ? { tiktokLink: tiktokLink.trim() } : {}),
       ...(youtubeLink.trim() ? { youtubeLink: youtubeLink.trim() } : {}),
       ...(alightMotionLink.trim() ? { alightMotionLink: alightMotionLink.trim() } : {}),
@@ -622,6 +748,22 @@ export const ContentForm: React.FC<ContentFormProps> = ({
             helperText={fieldCfg.helperText}
             error={errors.description}
             rows={3}
+          />
+        );
+      case 'sourceVtLink':
+        return (
+          <TextField
+            key="sourceVtLink"
+            label={`${fieldCfg.label}${reqSuffix}`}
+            type="url"
+            placeholder={fieldCfg.placeholder || 'https://vt.tiktok.com/...'}
+            value={sourceVtLink}
+            onChange={(e) => {
+              setSourceVtLink(e.target.value);
+              if (errors.sourceVtLink) setErrors((prev) => ({ ...prev, sourceVtLink: '' }));
+            }}
+            helperText={fieldCfg.helperText}
+            error={errors.sourceVtLink}
           />
         );
       case 'tiktokLink':
@@ -782,7 +924,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
   );
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5 max-w-2xl mx-auto w-full">
+    <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-5 max-w-2xl mx-auto w-full">
       {errors.general && (
         <div className="p-3.5 rounded-xl bg-[#FDECEA] dark:bg-[#451618] border border-[#F5C6C3] dark:border-[#6B2326] text-[#9E1C1C] dark:text-[#FCA5A5] text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />

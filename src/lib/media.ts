@@ -57,9 +57,12 @@ export function parseYouTubeUrl(urlStr?: string | null): MediaSourceInfo | null 
       } else if (parsed.pathname.startsWith('/embed/')) {
         const parts = parsed.pathname.split('/');
         videoId = parts[2] || undefined;
+      } else if (parsed.pathname.startsWith('/live/')) {
+        const parts = parsed.pathname.split('/');
+        videoId = parts[2] || undefined;
       }
     } else if (hostname === 'youtu.be') {
-      videoId = parsed.pathname.slice(1).split('?')[0] || undefined;
+      videoId = parsed.pathname.slice(1).split('/')[0]?.split('?')[0] || undefined;
     }
 
     // Clean videoId (YouTube IDs are 11 characters)
@@ -119,11 +122,10 @@ export function parseTikTokUrl(urlStr?: string | null): MediaSourceInfo | null {
 }
 
 /**
- * Media Preview Selection Logic (Strict Priority):
- * 1. If tiktokLink is valid and non-empty -> TikTok is selected
- * 2. If tiktokLink is empty and youtubeLink is valid and non-empty -> YouTube is selected
+ * Media Preview Selection Logic (Priority with YouTube Fallback):
+ * 1. If tiktokLink is valid and non-empty -> TikTok is attempted first
+ * 2. If tiktokLink is empty OR TikTok metadata/thumbnail fails and youtubeLink is valid -> YouTube is selected
  * 3. Otherwise -> null (Neutral placeholder)
- * Note: If TikTok is chosen but fails to load preview, it remains the selected source with fallback.
  */
 export function getPrimaryMediaSource(
   tiktokLink?: string | null,
@@ -171,7 +173,7 @@ export async function fetchTikTokOEmbed(url: string): Promise<TikTokOEmbedRespon
   try {
     const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(cleanUrl)}`;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
 
     const response = await fetch(oembedUrl, {
       signal: controller.signal,

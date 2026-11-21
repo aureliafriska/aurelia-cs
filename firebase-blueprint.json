@@ -95,6 +95,10 @@
           "type": "string",
           "maxLength": 10000
         },
+        "sourceVtLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
         "tiktokLink": {
           "type": "string",
           "maxLength": 2048

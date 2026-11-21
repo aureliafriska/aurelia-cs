@@ -218,12 +218,16 @@ export const ContentListPage: React.FC = () => {
         </div>
 
         {/* Filter Controls */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div
+          className={`grid ${
+            categories.length > 0 ? 'grid-cols-2' : 'grid-cols-1'
+          } sm:flex items-center gap-2`}
+        >
           <div className="relative">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | ContentStatus)}
-              className={`appearance-none rounded-lg pl-3 pr-8 py-2 text-xs font-medium border focus:outline-none cursor-pointer transition-colors ${
+              className={`w-full sm:w-auto appearance-none rounded-lg pl-3 pr-8 py-2 text-xs font-medium border focus:outline-none cursor-pointer transition-colors ${
                 statusFilter !== 'all'
                   ? 'bg-[#E9F1E5] border-[#C4D6BC] text-[#19422D] dark:bg-[#1D3E2C] dark:border-[#2E5B42] dark:text-[#C7F5DA]'
                   : 'bg-white dark:bg-[#17221C] border-[#DCE0D5] dark:border-[#2B3B31] text-[#142018] dark:text-[#ECF2EE]'
@@ -248,7 +252,7 @@ export const ContentListPage: React.FC = () => {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className={`appearance-none rounded-lg pl-3 pr-8 py-2 text-xs font-medium border focus:outline-none cursor-pointer transition-colors ${
+                className={`w-full sm:w-auto appearance-none rounded-lg pl-3 pr-8 py-2 text-xs font-medium border focus:outline-none cursor-pointer transition-colors ${
                   categoryFilter !== 'all'
                     ? 'bg-[#E9F1E5] border-[#C4D6BC] text-[#19422D] dark:bg-[#1D3E2C] dark:border-[#2E5B42] dark:text-[#C7F5DA]'
                     : 'bg-white dark:bg-[#17221C] border-[#DCE0D5] dark:border-[#2B3B31] text-[#142018] dark:text-[#ECF2EE]'
@@ -334,7 +338,7 @@ export const ContentListPage: React.FC = () => {
           return (
             <div className="bg-white dark:bg-[#17221C] rounded-xl border border-[#E4E6DE] dark:border-[#28362D] overflow-hidden shadow-xs">
               {/* Card Header Bar */}
-              <div className="px-5 py-3.5 border-b border-[#ECEEE7] dark:border-[#26362C] flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-[#ECEEE7] dark:border-[#26362C] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-sm font-bold text-[#142018] dark:text-[#ECF2EE]">
                     Content list
@@ -370,17 +374,20 @@ export const ContentListPage: React.FC = () => {
                       : null;
 
                   const extraBuiltInSummaries: { label: string; value: string }[] = [];
+                  if (fieldMap.sourceVtLink?.showInList && item.sourceVtLink) {
+                    extraBuiltInSummaries.push({ label: fieldMap.sourceVtLink.label, value: 'Linked' });
+                  }
+                  if (fieldMap.creatorLink?.showInList && item.creatorLink) {
+                    extraBuiltInSummaries.push({ label: fieldMap.creatorLink.label, value: item.creatorLink });
+                  }
+                  if (fieldMap.alightMotionLink?.showInList && item.alightMotionLink) {
+                    extraBuiltInSummaries.push({ label: fieldMap.alightMotionLink.label, value: 'Linked' });
+                  }
                   if (fieldMap.tiktokLink?.showInList && item.tiktokLink) {
                     extraBuiltInSummaries.push({ label: fieldMap.tiktokLink.label, value: 'Linked' });
                   }
                   if (fieldMap.youtubeLink?.showInList && item.youtubeLink) {
                     extraBuiltInSummaries.push({ label: fieldMap.youtubeLink.label, value: 'Linked' });
-                  }
-                  if (fieldMap.alightMotionLink?.showInList && item.alightMotionLink) {
-                    extraBuiltInSummaries.push({ label: fieldMap.alightMotionLink.label, value: 'Linked' });
-                  }
-                  if (fieldMap.creatorLink?.showInList && item.creatorLink) {
-                    extraBuiltInSummaries.push({ label: fieldMap.creatorLink.label, value: item.creatorLink });
                   }
                   if (fieldMap.others?.showInList && item.others) {
                     extraBuiltInSummaries.push({ label: fieldMap.others.label, value: item.others });
@@ -405,29 +412,49 @@ export const ContentListPage: React.FC = () => {
                     })
                     .filter(Boolean) as { label: string; value: string }[];
 
+                  const mobileSummaryParts = [
+                    ...(showDescriptionInList && item.description ? [item.description] : []),
+                    ...extraBuiltInSummaries.map((b) => `${b.label}: ${b.value}`),
+                    ...visibleCustomSummaries.map((c) => `${c.label}: ${c.value}`),
+                  ];
+
                   return (
                     <div
                       key={item.id}
                       onClick={() => navigate(`/content/${item.id}`)}
-                      className="px-4 sm:px-5 py-3.5 hover:bg-[#F9FAF6] dark:hover:bg-[#1C2921] transition-colors cursor-pointer grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-center group"
+                      className="hover:bg-[#F9FAF6] dark:hover:bg-[#1C2921] transition-colors cursor-pointer group"
                     >
-                      {/* Title & Media Thumbnail */}
-                      <div className="md:col-span-5 flex items-center gap-3 min-w-0">
-                        <MediaPreview
-                          tiktokLink={item.tiktokLink}
-                          youtubeLink={item.youtubeLink}
-                          size="compact"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <h3 className="text-sm font-semibold text-[#142018] dark:text-[#ECF2EE] group-hover:text-[#19422D] dark:group-hover:text-[#6EE7A8] transition-colors truncate">
-                              {item.title}
-                            </h3>
+                      {/* Mobile Clean Two-Tier Card Row */}
+                      <div className="md:hidden p-4 flex flex-col gap-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <MediaPreview
+                              tiktokLink={item.tiktokLink}
+                              youtubeLink={item.youtubeLink}
+                              size="compact"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <h3 className="text-[15px] font-semibold text-[#142018] dark:text-[#ECF2EE] group-hover:text-[#19422D] dark:group-hover:text-[#6EE7A8] leading-snug line-clamp-2 break-words">
+                                {item.title}
+                              </h3>
+                              {mobileSummaryParts.length > 0 && (
+                                <p className="text-xs text-[#5A665E] dark:text-[#98A89E] line-clamp-1 mt-1">
+                                  {mobileSummaryParts.join(' · ')}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 text-xs text-[#5A665E] dark:text-[#98A89E] mt-0.5 flex-wrap">
+
+                          <div className="shrink-0 pt-0.5">
+                            <StatusBadge status={item.status} size="sm" />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F1F3EC] dark:border-[#233229]">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap text-xs text-[#5A665E] dark:text-[#98A89E]">
                             {showCategoryInList && item.category && (
                               <span
-                                className={`text-[11px] font-medium px-1.5 py-0.2 rounded border ${getCategoryBadgeStyle(
+                                className={`text-[11px] font-medium px-2 py-0.5 rounded-md border truncate max-w-[140px] ${getCategoryBadgeStyle(
                                   item.category,
                                   categories.find((c) => c.name === item.category)?.color
                                 )}`}
@@ -435,44 +462,89 @@ export const ContentListPage: React.FC = () => {
                                 {item.category}
                               </span>
                             )}
-                            {showDescriptionInList && item.description && (
-                              <span className="truncate max-w-[260px]">{item.description}</span>
+                            <span className="inline-flex items-center gap-1.5 tabular-nums text-[11px] sm:text-xs">
+                              <Calendar className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                              <span>
+                                {relevantDate ? formatDateTime(relevantDate, timezone) : 'Unscheduled'}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {totalCount > 0 && (
+                              <ChecklistProgress
+                                completed={completedCount}
+                                total={totalCount}
+                                size="sm"
+                              />
                             )}
-                            {extraBuiltInSummaries.map((bf, i) => (
-                              <span key={`bi-${i}`} className="truncate max-w-[180px]">
-                                {bf.label}: {bf.value}
-                              </span>
-                            ))}
-                            {visibleCustomSummaries.map((cf, i) => (
-                              <span key={i} className="truncate max-w-[180px]">
-                                {cf.label}: {cf.value}
-                              </span>
-                            ))}
+                            <ChevronRight className="w-4 h-4 text-[#8A968E] group-hover:text-[#19422D] dark:group-hover:text-[#6EE7A8] shrink-0" />
                           </div>
                         </div>
                       </div>
 
-                      {/* Date & Time */}
-                      <div className="md:col-span-3 flex items-center gap-1.5 text-xs text-[#455248] dark:text-[#B4C4BA] tabular-nums">
-                        {relevantDate ? (
-                          <>
-                            <Calendar className="w-3.5 h-3.5 text-[#5A665E] dark:text-[#98A89E] shrink-0 md:hidden" />
+                      {/* Desktop 12-Column Row */}
+                      <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3.5 items-center">
+                        {/* Title & Media Thumbnail */}
+                        <div className="col-span-5 flex items-center gap-3 min-w-0">
+                          <MediaPreview
+                            tiktokLink={item.tiktokLink}
+                            youtubeLink={item.youtubeLink}
+                            size="compact"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <h3 className="text-sm font-semibold text-[#142018] dark:text-[#ECF2EE] group-hover:text-[#19422D] dark:group-hover:text-[#6EE7A8] transition-colors truncate">
+                                {item.title}
+                              </h3>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs text-[#5A665E] dark:text-[#98A89E] mt-0.5 flex-wrap">
+                              {showCategoryInList && item.category && (
+                                <span
+                                  className={`text-[11px] font-medium px-1.5 py-0.2 rounded border ${getCategoryBadgeStyle(
+                                    item.category,
+                                    categories.find((c) => c.name === item.category)?.color
+                                  )}`}
+                                >
+                                  {item.category}
+                                </span>
+                              )}
+                              {showDescriptionInList && item.description && (
+                                <span className="truncate max-w-[260px]">{item.description}</span>
+                              )}
+                              {extraBuiltInSummaries.map((bf, i) => (
+                                <span key={`bi-${i}`} className="truncate max-w-[180px]">
+                                  {bf.label}: {bf.value}
+                                </span>
+                              ))}
+                              {visibleCustomSummaries.map((cf, i) => (
+                                <span key={i} className="truncate max-w-[180px]">
+                                  {cf.label}: {cf.value}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Date & Time */}
+                        <div className="col-span-3 flex items-center gap-1.5 text-xs text-[#455248] dark:text-[#B4C4BA] tabular-nums">
+                          {relevantDate ? (
                             <span>{formatDateTime(relevantDate, timezone)}</span>
-                          </>
-                        ) : (
-                          <span className="text-[#8A968E] dark:text-[#6B7C71]">No scheduled date</span>
-                        )}
-                      </div>
+                          ) : (
+                            <span className="text-[#8A968E] dark:text-[#6B7C71]">No scheduled date</span>
+                          )}
+                        </div>
 
-                      {/* To-Do Progress */}
-                      <div className="md:col-span-2 flex items-center">
-                        <ChecklistProgress completed={completedCount} total={totalCount} size="sm" />
-                      </div>
+                        {/* To-Do Progress */}
+                        <div className="col-span-2 flex items-center">
+                          <ChecklistProgress completed={completedCount} total={totalCount} size="sm" />
+                        </div>
 
-                      {/* Status & Chevron */}
-                      <div className="md:col-span-2 flex items-center justify-between md:justify-end gap-3">
-                        <StatusBadge status={item.status} size="sm" />
-                        <ChevronRight className="w-4 h-4 text-[#8A968E] group-hover:text-[#19422D] dark:group-hover:text-[#6EE7A8] group-hover:translate-x-0.5 transition-all shrink-0" />
+                        {/* Status & Chevron */}
+                        <div className="col-span-2 flex items-center justify-end gap-3">
+                          <StatusBadge status={item.status} size="sm" />
+                          <ChevronRight className="w-4 h-4 text-[#8A968E] group-hover:text-[#19422D] dark:group-hover:text-[#6EE7A8] group-hover:translate-x-0.5 transition-all shrink-0" />
+                        </div>
                       </div>
                     </div>
                   );
