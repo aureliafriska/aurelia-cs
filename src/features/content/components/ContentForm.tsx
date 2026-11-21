@@ -11,15 +11,17 @@ import { CategoryItem } from '../../../types/files';
 import { CustomFieldDefinition, CustomFieldValue } from '../../../types/customFields';
 import {
   ContentFormSettings,
+  BuiltInFieldKey,
   BuiltInFieldConfig,
   createDefaultFormSettings,
   getBuiltInFieldMap,
+  findMatchingTodoPreset,
 } from '../../../types/formSettings';
 import { TextField, TextArea, Checkbox } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Buttons';
 import { MediaPreview } from '../../../components/media/MediaPreview';
 import { ReminderConfig } from './ReminderConfig';
-import { CustomFieldsSection } from './CustomFieldsSection';
+import { CustomFieldsSection, CustomFieldInput } from './CustomFieldsSection';
 import { toInputDateTimeValue, fromInputDateTimeValue } from '../../../lib/date';
 import { useSettings } from '../../../context/SettingsContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -226,12 +228,13 @@ export const ContentForm: React.FC<ContentFormProps> = ({
     );
   };
 
-  const handleAddCustomTask = (presetLabel?: string, isDefaultFlag = false) => {
+  const handleAddCustomTask = (presetLabel?: string, isDefaultFlag = false, presetId?: string) => {
     const trimmed = (presetLabel ?? newCustomTaskLabel).trim();
     if (!trimmed) return;
     setChecklistTouched(true);
     const newTask: ChecklistItem = {
       id: `custom-task-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      ...(presetId ? { presetId } : {}),
       label: trimmed,
       completed: false,
       isDefault: isDefaultFlag,
@@ -258,6 +261,91 @@ export const ContentForm: React.FC<ContentFormProps> = ({
 
   const fieldMap = getBuiltInFieldMap(formSettings.builtInFields);
 
+  const isLinkedTargetAvailable = (linkKey?: string | null): linkKey is string => {
+    if (!linkKey) return false;
+    if (linkKey.startsWith('custom:')) {
+      const customId = linkKey.slice('custom:'.length);
+      return customFields.some((cf) => cf.id === customId);
+    }
+    const builtIn = fieldMap[linkKey as BuiltInFieldKey];
+    return Boolean(
+      builtIn &&
+        builtIn.visible &&
+        builtIn.key !== 'title' &&
+        builtIn.key !== 'status' &&
+        builtIn.key !== 'todo' &&
+        builtIn.key !== 'reminder' &&
+        builtIn.key !== 'mediaPreview'
+    );
+  };
+
+  // All field keys currently attached to at least one To-Do preset
+  const linkedFieldKeys = new Set<string>();
+  for (const preset of formSettings.todoPresets) {
+    if (isLinkedTargetAvailable(preset.linkedFieldKey)) {
+      linkedFieldKeys.add(preset.linkedFieldKey);
+    }
+  }
+
+  const getLinkedFieldState = (linkKey: string) => {
+    let isChecked = false;
+    let requiredWhenChecked = false;
+    let presetLabel = '';
+    for (const task of checklist) {
+      const matched = findMatchingTodoPreset(task, formSettings.todoPresets);
+      if (matched?.linkedFieldKey === linkKey) {
+        if (task.completed) {
+          isChecked = true;
+          if (!presetLabel) presetLabel = matched.label;
+        }
+        if (matched.linkedFieldRequired) {
+          requiredWhenChecked = true;
+        }
+      }
+    }
+    return { isChecked, requiredWhenChecked, presetLabel };
+  };
+
+  const isBuiltInRequiredActive = (key: BuiltInFieldKey): { required: boolean; viaTodo?: string } => {
+    if (linkedFieldKeys.has(key)) {
+      const state = getLinkedFieldState(key);
+      if (state.isChecked && state.requiredWhenChecked) {
+        return { required: true, viaTodo: state.presetLabel };
+      }
+      return { required: false };
+    }
+    return { required: Boolean(fieldMap[key].visible && fieldMap[key].required) };
+  };
+
+  const hasSavedValueForLinkKey = (linkKey: string): boolean => {
+    if (linkKey.startsWith('custom:')) {
+      const val = customFieldValues[linkKey.slice('custom:'.length)];
+      if (Array.isArray(val)) return val.length > 0;
+      if (typeof val === 'boolean') return val;
+      return val !== undefined && val !== null && String(val).trim() !== '';
+    }
+    switch (linkKey as BuiltInFieldKey) {
+      case 'tiktokLink':
+        return Boolean(tiktokLink.trim());
+      case 'youtubeLink':
+        return Boolean(youtubeLink.trim());
+      case 'alightMotionLink':
+        return Boolean(alightMotionLink.trim());
+      case 'creatorLink':
+        return Boolean(creatorLink.trim());
+      case 'description':
+        return Boolean(description.trim());
+      case 'category':
+        return Boolean(category);
+      case 'others':
+        return Boolean(others.trim());
+      case 'notes':
+        return Boolean(notes.trim());
+      default:
+        return false;
+    }
+  };
+
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
 
@@ -267,44 +355,68 @@ export const ContentForm: React.FC<ContentFormProps> = ({
       newErrors.title = `${fieldMap.title.label} cannot exceed 300 characters`;
     }
 
-    if (fieldMap.description.visible && fieldMap.description.required && !description.trim()) {
-      newErrors.description = `${fieldMap.description.label} is required`;
+    const descReq = isBuiltInRequiredActive('description');
+    if (descReq.required && !description.trim()) {
+      newErrors.description = descReq.viaTodo
+        ? `${fieldMap.description.label} is required after checking "${descReq.viaTodo}"`
+        : `${fieldMap.description.label} is required`;
     }
 
-    if (fieldMap.tiktokLink.visible && fieldMap.tiktokLink.required && !tiktokLink.trim()) {
-      newErrors.tiktokLink = `${fieldMap.tiktokLink.label} is required`;
+    const tiktokReq = isBuiltInRequiredActive('tiktokLink');
+    if (tiktokReq.required && !tiktokLink.trim()) {
+      newErrors.tiktokLink = tiktokReq.viaTodo
+        ? `${fieldMap.tiktokLink.label} is required after checking "${tiktokReq.viaTodo}"`
+        : `${fieldMap.tiktokLink.label} is required`;
     } else if (tiktokLink.trim() && !isValidUrl(tiktokLink)) {
       newErrors.tiktokLink = 'Enter a valid URL starting with http:// or https://';
     }
 
-    if (fieldMap.youtubeLink.visible && fieldMap.youtubeLink.required && !youtubeLink.trim()) {
-      newErrors.youtubeLink = `${fieldMap.youtubeLink.label} is required`;
+    const youtubeReq = isBuiltInRequiredActive('youtubeLink');
+    if (youtubeReq.required && !youtubeLink.trim()) {
+      newErrors.youtubeLink = youtubeReq.viaTodo
+        ? `${fieldMap.youtubeLink.label} is required after checking "${youtubeReq.viaTodo}"`
+        : `${fieldMap.youtubeLink.label} is required`;
     } else if (youtubeLink.trim() && !isValidUrl(youtubeLink)) {
       newErrors.youtubeLink = 'Enter a valid URL starting with http:// or https://';
     }
 
-    if (fieldMap.alightMotionLink.visible && fieldMap.alightMotionLink.required && !alightMotionLink.trim()) {
-      newErrors.alightMotionLink = `${fieldMap.alightMotionLink.label} is required`;
+    const amReq = isBuiltInRequiredActive('alightMotionLink');
+    if (amReq.required && !alightMotionLink.trim()) {
+      newErrors.alightMotionLink = amReq.viaTodo
+        ? `${fieldMap.alightMotionLink.label} is required after checking "${amReq.viaTodo}"`
+        : `${fieldMap.alightMotionLink.label} is required`;
     } else if (alightMotionLink.trim() && !isValidUrl(alightMotionLink)) {
       newErrors.alightMotionLink = 'Enter a valid URL starting with http:// or https://';
     }
 
-    if (fieldMap.creatorLink.visible && fieldMap.creatorLink.required && !creatorLink.trim()) {
-      newErrors.creatorLink = `${fieldMap.creatorLink.label} is required`;
+    const creatorReq = isBuiltInRequiredActive('creatorLink');
+    if (creatorReq.required && !creatorLink.trim()) {
+      newErrors.creatorLink = creatorReq.viaTodo
+        ? `${fieldMap.creatorLink.label} is required after checking "${creatorReq.viaTodo}"`
+        : `${fieldMap.creatorLink.label} is required`;
     } else if (creatorLink.trim() && !isValidUrl(creatorLink)) {
       newErrors.creatorLink = 'Enter a valid URL starting with http:// or https://';
     }
 
-    if (fieldMap.category.visible && fieldMap.category.required && !category) {
-      newErrors.category = `${fieldMap.category.label} is required`;
+    const catReq = isBuiltInRequiredActive('category');
+    if (catReq.required && !category) {
+      newErrors.category = catReq.viaTodo
+        ? `${fieldMap.category.label} is required after checking "${catReq.viaTodo}"`
+        : `${fieldMap.category.label} is required`;
     }
 
-    if (fieldMap.others.visible && fieldMap.others.required && !others.trim()) {
-      newErrors.others = `${fieldMap.others.label} is required`;
+    const othersReq = isBuiltInRequiredActive('others');
+    if (othersReq.required && !others.trim()) {
+      newErrors.others = othersReq.viaTodo
+        ? `${fieldMap.others.label} is required after checking "${othersReq.viaTodo}"`
+        : `${fieldMap.others.label} is required`;
     }
 
-    if (fieldMap.notes.visible && fieldMap.notes.required && !notes.trim()) {
-      newErrors.notes = `${fieldMap.notes.label} is required`;
+    const notesReq = isBuiltInRequiredActive('notes');
+    if (notesReq.required && !notes.trim()) {
+      newErrors.notes = notesReq.viaTodo
+        ? `${fieldMap.notes.label} is required after checking "${notesReq.viaTodo}"`
+        : `${fieldMap.notes.label} is required`;
     }
 
     if (status === 'scheduled' && !scheduledInput) {
@@ -319,17 +431,33 @@ export const ContentForm: React.FC<ContentFormProps> = ({
     for (const field of customFields) {
       const val = customFieldValues[field.id];
       const errKey = `custom_${field.id}`;
+      const customLinkKey = `custom:${field.id}`;
 
-      if (field.required) {
+      let isEffectiveRequired = Boolean(field.required);
+      let viaTodo = '';
+      if (linkedFieldKeys.has(customLinkKey)) {
+        const state = getLinkedFieldState(customLinkKey);
+        isEffectiveRequired = Boolean(state.isChecked && state.requiredWhenChecked);
+        viaTodo = state.presetLabel;
+      }
+
+      if (isEffectiveRequired) {
+        const reqSuffixMsg = viaTodo
+          ? ` is required after checking "${viaTodo}"`
+          : ' is required';
         if (field.type === 'checkbox') {
-          if (!val) newErrors[errKey] = `${field.label} must be checked`;
+          if (!val) {
+            newErrors[errKey] = viaTodo
+              ? `${field.label} must be checked after checking "${viaTodo}"`
+              : `${field.label} must be checked`;
+          }
         } else if (field.type === 'links' || field.type === 'checkboxes') {
           const arr = Array.isArray(val) ? val.filter((v) => String(v).trim() !== '') : [];
           if (arr.length === 0) {
-            newErrors[errKey] = `${field.label} is required`;
+            newErrors[errKey] = `${field.label}${reqSuffixMsg}`;
           }
         } else if (val === undefined || val === null || String(val).trim() === '') {
-          newErrors[errKey] = `${field.label} is required`;
+          newErrors[errKey] = `${field.label}${reqSuffixMsg}`;
         }
       }
 
@@ -426,15 +554,41 @@ export const ContentForm: React.FC<ContentFormProps> = ({
   ];
 
   const infoFields = [...formSettings.builtInFields]
-    .filter((f) => f.section === 'info' && f.visible)
+    .filter(
+      (f) =>
+        f.section === 'info' &&
+        f.visible &&
+        f.key !== 'mediaPreview' &&
+        !linkedFieldKeys.has(f.key)
+    )
+    .sort((a, b) => a.order - b.order);
+
+  // Fields placed in the 'todo' section that aren't linked to a specific To-Do checkbox
+  const unlinkedTodoSectionFields = [...formSettings.builtInFields]
+    .filter(
+      (f) =>
+        f.section === 'todo' &&
+        f.visible &&
+        f.key !== 'todo' &&
+        f.key !== 'mediaPreview' &&
+        !linkedFieldKeys.has(f.key)
+    )
     .sort((a, b) => a.order - b.order);
 
   const additionalFields = [...formSettings.builtInFields]
-    .filter((f) => f.section === 'additional' && f.visible)
+    .filter((f) => f.section === 'additional' && f.visible && !linkedFieldKeys.has(f.key))
     .sort((a, b) => a.order - b.order);
 
-  const renderBuiltInField = (fieldCfg: BuiltInFieldConfig) => {
-    const reqSuffix = fieldCfg.required ? ' *' : '';
+  const unlinkedCustomFields = customFields.filter(
+    (f) => !linkedFieldKeys.has(`custom:${f.id}`)
+  );
+
+  const renderBuiltInField = (
+    fieldCfg: BuiltInFieldConfig,
+    requiredOverride?: boolean
+  ) => {
+    const isRequired = requiredOverride !== undefined ? requiredOverride : fieldCfg.required;
+    const reqSuffix = isRequired ? ' *' : '';
 
     switch (fieldCfg.key) {
       case 'title':
@@ -532,7 +686,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
           <CreatorSuggestionInput
             key="creatorLink"
             label={fieldCfg.label}
-            required={fieldCfg.required}
+            required={isRequired}
             helperText={fieldCfg.helperText}
             value={creatorLink}
             onChange={(val) => {
@@ -549,7 +703,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
           <CategoryDropdown
             key="category"
             label={fieldCfg.label}
-            required={fieldCfg.required}
+            required={isRequired}
             helperText={fieldCfg.helperText}
             value={category}
             onChange={(val) => {
@@ -597,6 +751,27 @@ export const ContentForm: React.FC<ContentFormProps> = ({
       default:
         return null;
     }
+  };
+
+  const renderLinkedFieldForKey = (linkKey: string, requiredWhenChecked?: boolean) => {
+    if (linkKey.startsWith('custom:')) {
+      const customId = linkKey.slice('custom:'.length);
+      const cf = customFields.find((f) => f.id === customId);
+      if (!cf) return null;
+      return (
+        <CustomFieldInput
+          field={cf}
+          value={customFieldValues[cf.id]}
+          onChange={handleCustomFieldChange}
+          error={errors[`custom_${cf.id}`]}
+          requiredOverride={Boolean(requiredWhenChecked)}
+        />
+      );
+    }
+
+    const builtInCfg = fieldMap[linkKey as BuiltInFieldKey];
+    if (!builtInCfg || !builtInCfg.visible) return null;
+    return renderBuiltInField(builtInCfg, Boolean(requiredWhenChecked));
   };
 
   const quickAddTodoPresets = formSettings.todoPresets.filter(
@@ -717,7 +892,153 @@ export const ContentForm: React.FC<ContentFormProps> = ({
         )}
       </section>
 
-      {/* SECTION C: Publishing Reminder */}
+      {/* SECTION C: To-Do */}
+      {fieldMap.todo.visible && (
+        <section className="bg-white dark:bg-[#17221C] rounded-xl p-5 md:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#19422D] dark:text-[#6EE7A8]">
+              C. {fieldMap.todo.label || 'To-Do'}
+            </h2>
+            <span className="text-xs text-[#5A665E] dark:text-[#98A89E] tabular-nums">
+              {checklist.filter((c) => c.completed).length} of {checklist.length} completed
+            </span>
+          </div>
+
+          {fieldMap.todo.helperText && (
+            <p className="text-xs text-[#5A665E] dark:text-[#98A89E] -mt-2">
+              {fieldMap.todo.helperText}
+            </p>
+          )}
+
+          {checklist.length > 0 && (
+            <div className="flex flex-col divide-y divide-[#ECEEE7] dark:divide-[#26362C]">
+              {checklist.map((item) => {
+                const matchedPreset = findMatchingTodoPreset(item, formSettings.todoPresets);
+                const linkKey = matchedPreset?.linkedFieldKey;
+                const hasLinkedField = Boolean(linkKey && isLinkedTargetAvailable(linkKey));
+                const showSavedHint =
+                  hasLinkedField && linkKey && !item.completed && hasSavedValueForLinkKey(linkKey);
+
+                return (
+                  <div key={item.id} className="py-2.5 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 group">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <Checkbox
+                          id={`task-${item.id}`}
+                          checked={item.completed}
+                          onChange={(checked) => handleToggleTask(item.id, checked)}
+                          label={<span>{item.label}</span>}
+                        />
+                        {showSavedHint && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#E9F1E5] dark:bg-[#1D3E2C] text-[#19422D] dark:text-[#6EE7A8] shrink-0">
+                            Saved
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomTask(item.id)}
+                        className="text-[#5A665E] hover:text-[#C62828] dark:text-[#98A89E] dark:hover:text-[#F87171] p-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+                        title="Remove To-Do item"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {hasLinkedField && linkKey && item.completed && (
+                      <div className="ml-6 sm:ml-7 mt-2.5 mb-1 pl-3.5 border-l-2 border-[#19422D]/30 dark:border-[#6EE7A8]/35 animate-in fade-in duration-150">
+                        {renderLinkedFieldForKey(linkKey, matchedPreset?.linkedFieldRequired)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {unlinkedTodoSectionFields.length > 0 && (
+            <div className="flex flex-col gap-3.5 pt-2 border-t border-[#ECEEE7] dark:border-[#26362C]">
+              {unlinkedTodoSectionFields.map((fieldCfg) => renderBuiltInField(fieldCfg))}
+            </div>
+          )}
+
+          {fieldMap.mediaPreview.visible && (tiktokLink.trim() || youtubeLink.trim()) && (
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-[#ECEEE7] dark:border-[#26362C]">
+              <span className="text-xs font-semibold text-[#3C4A40] dark:text-[#B4C4BA]">
+                {fieldMap.mediaPreview.label}
+              </span>
+              <MediaPreview tiktokLink={tiktokLink} youtubeLink={youtubeLink} size="form" />
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="text"
+              placeholder="Add To-Do item (e.g., Update link in bio)..."
+              value={newCustomTaskLabel}
+              onChange={(e) => setNewCustomTaskLabel(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomTask();
+                }
+              }}
+              className="flex-1 bg-white dark:bg-[#141E19] border border-[#DCE0D5] dark:border-[#2B3B31] rounded-lg px-3.5 py-2 text-sm text-[#142018] dark:text-[#ECF2EE] placeholder:text-[#8A968E] dark:placeholder:text-[#6B7C71] focus:outline-none focus:border-[#19422D] dark:focus:border-[#6EE7A8] transition-colors"
+            />
+            <Button
+              type="button"
+              variant="tonal"
+              size="md"
+              icon={<Plus className="w-4 h-4" />}
+              onClick={() => handleAddCustomTask()}
+              disabled={!newCustomTaskLabel.trim()}
+            >
+              Add
+            </Button>
+          </div>
+
+          {quickAddTodoPresets.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E] mr-1">
+                Quick add:
+              </span>
+              {quickAddTodoPresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleAddCustomTask(preset.label, preset.isDefault, preset.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F6F7F2] dark:bg-[#141E19] border border-[#DCE0D5] dark:border-[#2B3B31] text-[#142018] dark:text-[#ECF2EE] hover:bg-[#E9F1E5] dark:hover:bg-[#1D3E2C] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>{preset.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* SECTION D: Additional */}
+      {additionalFields.length > 0 && (
+        <section className="bg-white dark:bg-[#17221C] rounded-xl p-5 md:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-4">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#19422D] dark:text-[#6EE7A8]">
+            {fieldMap.todo.visible ? 'D' : 'C'}. Additional
+          </h2>
+
+          {additionalFields.map((fieldCfg) => renderBuiltInField(fieldCfg))}
+        </section>
+      )}
+
+      {/* Dynamic Custom Fields Section */}
+      <CustomFieldsSection
+        fields={unlinkedCustomFields}
+        values={customFieldValues}
+        onChange={handleCustomFieldChange}
+        errors={errors}
+      />
+
+      {/* VERY BOTTOM: Publishing Reminder */}
       {fieldMap.reminder.visible && (
         <section className="bg-white dark:bg-[#17221C] rounded-xl p-5 md:p-6 border-2 border-[#CED4C6] dark:border-[#33463B] shadow-xs flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
@@ -733,7 +1054,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
               </div>
               <div className="flex flex-col">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#19422D] dark:text-[#6EE7A8]">
-                  C. {fieldMap.reminder.label}
+                  {fieldMap.reminder.label}
                 </h2>
                 <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E]">
                   {status === 'scheduled'
@@ -796,114 +1117,6 @@ export const ContentForm: React.FC<ContentFormProps> = ({
           )}
         </section>
       )}
-
-      {/* SECTION D: To-Do */}
-      {fieldMap.todo.visible && (
-        <section className="bg-white dark:bg-[#17221C] rounded-xl p-5 md:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#19422D] dark:text-[#6EE7A8]">
-              D. {fieldMap.todo.label || 'To-Do'}
-            </h2>
-            <span className="text-xs text-[#5A665E] dark:text-[#98A89E] tabular-nums">
-              {checklist.filter((c) => c.completed).length} of {checklist.length} completed
-            </span>
-          </div>
-
-          {fieldMap.todo.helperText && (
-            <p className="text-xs text-[#5A665E] dark:text-[#98A89E] -mt-2">
-              {fieldMap.todo.helperText}
-            </p>
-          )}
-
-          {checklist.length > 0 && (
-            <div className="flex flex-col divide-y divide-[#ECEEE7] dark:divide-[#26362C]">
-              {checklist.map((item) => (
-                <div key={item.id} className="flex items-center justify-between py-2.5 group">
-                  <Checkbox
-                    id={`task-${item.id}`}
-                    checked={item.completed}
-                    onChange={(checked) => handleToggleTask(item.id, checked)}
-                    label={<span>{item.label}</span>}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCustomTask(item.id)}
-                    className="text-[#5A665E] hover:text-[#C62828] dark:text-[#98A89E] dark:hover:text-[#F87171] p-1.5 rounded-lg transition-colors cursor-pointer"
-                    title="Remove To-Do item"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="text"
-              placeholder="Add To-Do item (e.g., Update link in bio)..."
-              value={newCustomTaskLabel}
-              onChange={(e) => setNewCustomTaskLabel(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddCustomTask();
-                }
-              }}
-              className="flex-1 bg-white dark:bg-[#141E19] border border-[#DCE0D5] dark:border-[#2B3B31] rounded-lg px-3.5 py-2 text-sm text-[#142018] dark:text-[#ECF2EE] placeholder:text-[#8A968E] dark:placeholder:text-[#6B7C71] focus:outline-none focus:border-[#19422D] dark:focus:border-[#6EE7A8] transition-colors"
-            />
-            <Button
-              type="button"
-              variant="tonal"
-              size="md"
-              icon={<Plus className="w-4 h-4" />}
-              onClick={() => handleAddCustomTask()}
-              disabled={!newCustomTaskLabel.trim()}
-            >
-              Add
-            </Button>
-          </div>
-
-          {quickAddTodoPresets.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E] mr-1">
-                Quick add:
-              </span>
-              {quickAddTodoPresets.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleAddCustomTask(preset.label, preset.isDefault)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F6F7F2] dark:bg-[#141E19] border border-[#DCE0D5] dark:border-[#2B3B31] text-[#142018] dark:text-[#ECF2EE] hover:bg-[#E9F1E5] dark:hover:bg-[#1D3E2C] transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>{preset.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* SECTION E: Additional */}
-      {additionalFields.length > 0 && (
-        <section className="bg-white dark:bg-[#17221C] rounded-xl p-5 md:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#19422D] dark:text-[#6EE7A8]">
-            E. Additional
-          </h2>
-
-          {additionalFields.map((fieldCfg) => renderBuiltInField(fieldCfg))}
-        </section>
-      )}
-
-      {/* Dynamic Custom Fields Section */}
-      <CustomFieldsSection
-        fields={customFields}
-        values={customFieldValues}
-        onChange={handleCustomFieldChange}
-        errors={errors}
-      />
 
       {/* Form Action Buttons (non-sticky, clean canvas background) */}
       <div className="pt-1 flex items-center justify-between gap-3">

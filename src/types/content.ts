@@ -8,6 +8,7 @@ export interface ChecklistItem {
   completed: boolean;
   isDefault: boolean;
   completedAt?: string | null;
+  presetId?: string | null;
 }
 
 export interface ContentItem {
@@ -55,9 +56,9 @@ export const REMINDER_OPTIONS: ReminderOption[] = [
 export const DEFAULT_REMINDER_MINUTES = 15;
 
 export const DEFAULT_CHECKLIST_TASKS: Omit<ChecklistItem, 'id' | 'completed' | 'completedAt'>[] = [
-  { label: 'Publish to TikTok', isDefault: true },
-  { label: 'Publish to YouTube', isDefault: true },
-  { label: 'Publish to Discord', isDefault: true },
+  { label: 'Publish to TikTok', isDefault: true, presetId: 'todo-preset-1' },
+  { label: 'Publish to YouTube', isDefault: true, presetId: 'todo-preset-2' },
+  { label: 'Publish to Discord', isDefault: true, presetId: 'todo-preset-3' },
 ];
 
 export function createDefaultChecklist(presets?: TodoPresetItem[]): ChecklistItem[] {
@@ -68,6 +69,7 @@ export function createDefaultChecklist(presets?: TodoPresetItem[]): ChecklistIte
       .slice(0, 50)
       .map((task, idx) => ({
         id: `default-task-${task.id || idx + 1}`,
+        presetId: task.id || null,
         label: task.label.trim(),
         completed: false,
         isDefault: true,
@@ -77,6 +79,7 @@ export function createDefaultChecklist(presets?: TodoPresetItem[]): ChecklistIte
 
   return DEFAULT_CHECKLIST_TASKS.map((task, idx) => ({
     id: `default-task-${idx + 1}`,
+    presetId: task.presetId || null,
     label: task.label,
     completed: false,
     isDefault: true,

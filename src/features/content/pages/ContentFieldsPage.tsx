@@ -61,6 +61,7 @@ import {
   SUPPORTS_PLACEHOLDER_FIELDS,
   SUPPORTS_REQUIRED_FIELDS,
   SUPPORTS_LIST_TOGGLE_FIELDS,
+  TODO_LINKABLE_BUILT_IN_KEYS,
 } from '../../../types/formSettings';
 import { CategoryItem, CATEGORY_COLORS, getCategoryBadgeStyle } from '../../../types/files';
 import { useGripReorder } from '../../../hooks/useGripReorder';
@@ -103,12 +104,15 @@ function getSectionName(section: BuiltInFieldSection): string {
       return 'To-Do';
     case 'additional':
       return 'Additional';
+    case 'reminder':
+      return 'Publishing Reminder';
   }
 }
 
 interface SectionBuiltInListProps {
   section: BuiltInFieldSection;
   fields: BuiltInFieldConfig[];
+  linkedTodoMap: Map<string, TodoPresetItem>;
   isSaving: boolean;
   onReorderSection: (section: BuiltInFieldSection, reordered: BuiltInFieldConfig[]) => Promise<void>;
   onToggleVisible: (field: BuiltInFieldConfig) => void;
@@ -118,6 +122,7 @@ interface SectionBuiltInListProps {
 const SectionBuiltInList: React.FC<SectionBuiltInListProps> = ({
   section,
   fields,
+  linkedTodoMap,
   isSaving,
   onReorderSection,
   onToggleVisible,
@@ -149,13 +154,25 @@ const SectionBuiltInList: React.FC<SectionBuiltInListProps> = ({
         {orderedItems.map((field) => {
           const isLockedVis = LOCKED_VISIBLE_FIELDS.includes(field.key);
           const isDragged = draggingId === field.key;
+          const linkedTodo = linkedTodoMap.get(field.key);
 
-          const metaParts: string[] = [];
-          if (field.required) metaParts.push('Required');
-          if (field.showInList && SUPPORTS_LIST_TOGGLE_FIELDS.includes(field.key)) {
-            metaParts.push('Shown in list');
+          const metaParts: { text: string; tone?: 'danger' | 'accent' | 'default' }[] = [];
+          if (linkedTodo) {
+            metaParts.push({
+              text: `When "${linkedTodo.label}" checked`,
+              tone: 'accent',
+            });
+            metaParts.push({
+              text: linkedTodo.linkedFieldRequired ? 'Required after check' : 'Optional after check',
+              tone: linkedTodo.linkedFieldRequired ? 'danger' : 'default',
+            });
+          } else if (field.required) {
+            metaParts.push({ text: 'Required', tone: 'danger' });
           }
-          if (!field.visible) metaParts.push('Hidden');
+          if (field.showInList && SUPPORTS_LIST_TOGGLE_FIELDS.includes(field.key)) {
+            metaParts.push({ text: 'Shown in list', tone: 'accent' });
+          }
+          if (!field.visible) metaParts.push({ text: 'Hidden', tone: 'default' });
 
           return (
             <div
@@ -192,18 +209,18 @@ const SectionBuiltInList: React.FC<SectionBuiltInListProps> = ({
                   {metaParts.length > 0 && (
                     <div className="flex items-center gap-1.5 text-xs text-[#5A665E] dark:text-[#98A89E] mt-0.5 flex-wrap">
                       {metaParts.map((part, i) => (
-                        <React.Fragment key={part}>
+                        <React.Fragment key={`${part.text}-${i}`}>
                           {i > 0 && <span aria-hidden="true">·</span>}
                           <span
                             className={
-                              part === 'Required'
+                              part.tone === 'danger'
                                 ? 'text-[#C62828] dark:text-[#F87171] font-medium'
-                                : part === 'Shown in list'
+                                : part.tone === 'accent'
                                 ? 'text-[#19422D] dark:text-[#6EE7A8] font-medium'
                                 : ''
                             }
                           >
-                            {part}
+                            {part.text}
                           </span>
                         </React.Fragment>
                       ))}
@@ -275,6 +292,8 @@ export const ContentFieldsPage: React.FC = () => {
   const [biVisible, setBiVisible] = useState(true);
   const [biRequired, setBiRequired] = useState(false);
   const [biShowInList, setBiShowInList] = useState(false);
+  const [biLinkedTodoId, setBiLinkedTodoId] = useState<string>('');
+  const [biLinkedRequired, setBiLinkedRequired] = useState(false);
 
   // Custom field editor state
   const [editingCustom, setEditingCustom] = useState<CustomFieldDefinition | null>(null);
@@ -286,6 +305,8 @@ export const ContentFieldsPage: React.FC = () => {
   const [cfNewOption, setCfNewOption] = useState('');
   const [cfRequired, setCfRequired] = useState(false);
   const [cfShowInList, setCfShowInList] = useState(false);
+  const [cfLinkedTodoId, setCfLinkedTodoId] = useState<string>('');
+  const [cfLinkedRequired, setCfLinkedRequired] = useState(false);
 
   // Category manager state
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -298,6 +319,8 @@ export const ContentFieldsPage: React.FC = () => {
 
   // To-Do presets state
   const [newTodoLabel, setNewTodoLabel] = useState('');
+  const [newTodoLinkedField, setNewTodoLinkedField] = useState<string>('');
+  const [newTodoLinkedRequired, setNewTodoLinkedRequired] = useState(false);
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
   const [editingTodoLabel, setEditingTodoLabel] = useState('');
 
@@ -384,8 +407,45 @@ export const ContentFieldsPage: React.FC = () => {
     [formSettings.builtInFields]
   );
 
+  const builtInFieldMap = useMemo(
+    () => new Map(formSettings.builtInFields.map((f) => [f.key, f])),
+    [formSettings.builtInFields]
+  );
+
+  const sortedTodos = useMemo(
+    () => [...formSettings.todoPresets].sort((a, b) => a.order - b.order),
+    [formSettings.todoPresets]
+  );
+
+  const linkedTodoByFieldKey = useMemo(() => {
+    const map = new Map<string, TodoPresetItem>();
+    for (const todo of sortedTodos) {
+      if (todo.linkedFieldKey && !map.has(todo.linkedFieldKey)) {
+        map.set(todo.linkedFieldKey, todo);
+      }
+    }
+    return map;
+  }, [sortedTodos]);
+
+  const linkableFieldOptions = useMemo(() => {
+    const builtIns = TODO_LINKABLE_BUILT_IN_KEYS.map((key) => {
+      const cfg = builtInFieldMap.get(key);
+      return {
+        value: key,
+        label: cfg?.label || key,
+        hidden: cfg ? !cfg.visible : false,
+      };
+    });
+    const customs = customFields.map((cf) => ({
+      value: `custom:${cf.id}`,
+      label: cf.label,
+      hidden: false,
+    }));
+    return { builtIns, customs };
+  }, [builtInFieldMap, customFields]);
+
   const builtInBySection = useMemo(() => {
-    const sections: BuiltInFieldSection[] = ['info', 'schedule', 'todo', 'additional'];
+    const sections: BuiltInFieldSection[] = ['info', 'schedule', 'todo', 'additional', 'reminder'];
     return sections.map((sec) => ({
       section: sec,
       fields: sortedBuiltInFields.filter((f) => f.section === sec),
@@ -399,7 +459,33 @@ export const ContentFieldsPage: React.FC = () => {
     [sortedBuiltInFields]
   );
 
+  const applyFieldTodoLink = (
+    presets: TodoPresetItem[],
+    fieldKey: string,
+    targetTodoId: string,
+    requiredAfterCheck: boolean
+  ): TodoPresetItem[] => {
+    return presets.map((t) => {
+      if (targetTodoId && t.id === targetTodoId) {
+        return {
+          ...t,
+          linkedFieldKey: fieldKey,
+          linkedFieldRequired: requiredAfterCheck,
+        };
+      }
+      if (t.linkedFieldKey === fieldKey) {
+        return {
+          ...t,
+          linkedFieldKey: null,
+          linkedFieldRequired: false,
+        };
+      }
+      return t;
+    });
+  };
+
   const openEditBuiltIn = (field: BuiltInFieldConfig) => {
+    const linked = linkedTodoByFieldKey.get(field.key);
     setEditingBuiltIn(field);
     setBiLabel(field.label);
     setBiPlaceholder(field.placeholder || '');
@@ -407,6 +493,8 @@ export const ContentFieldsPage: React.FC = () => {
     setBiVisible(field.visible);
     setBiRequired(field.required);
     setBiShowInList(field.showInList);
+    setBiLinkedTodoId(linked?.id || '');
+    setBiLinkedRequired(Boolean(linked?.linkedFieldRequired));
     setErrorMsg(null);
     setViewMode('builtInForm');
   };
@@ -460,6 +548,7 @@ export const ContentFieldsPage: React.FC = () => {
 
     const isLockedVis = LOCKED_VISIBLE_FIELDS.includes(editingBuiltIn.key);
     const isLockedReq = LOCKED_REQUIRED_FIELDS.includes(editingBuiltIn.key);
+    const supportsTodoTrigger = TODO_LINKABLE_BUILT_IN_KEYS.includes(editingBuiltIn.key);
 
     const nextFields = formSettings.builtInFields.map((f) =>
       f.key === editingBuiltIn.key
@@ -470,7 +559,7 @@ export const ContentFieldsPage: React.FC = () => {
               ? biPlaceholder.trim().slice(0, 200)
               : f.placeholder,
             helperText: biHelperText.trim().slice(0, 300),
-            visible: isLockedVis ? true : biVisible,
+            visible: isLockedVis ? true : supportsTodoTrigger && biLinkedTodoId ? true : biVisible,
             required: isLockedReq
               ? true
               : SUPPORTS_REQUIRED_FIELDS.includes(f.key)
@@ -481,8 +570,21 @@ export const ContentFieldsPage: React.FC = () => {
         : f
     );
 
-    setFormSettings((prev) => ({ ...prev, builtInFields: nextFields }));
-    await persistSettings(nextFields, formSettings.todoPresets, `Updated "${trimmedLabel}" field.`);
+    const nextTodos = supportsTodoTrigger
+      ? applyFieldTodoLink(
+          formSettings.todoPresets,
+          editingBuiltIn.key,
+          biLinkedTodoId,
+          biLinkedRequired
+        )
+      : formSettings.todoPresets;
+
+    setFormSettings((prev) => ({
+      ...prev,
+      builtInFields: nextFields,
+      todoPresets: nextTodos,
+    }));
+    await persistSettings(nextFields, nextTodos, `Updated "${trimmedLabel}" field.`);
     setViewMode('overview');
     setEditingBuiltIn(null);
   };
@@ -508,6 +610,8 @@ export const ContentFieldsPage: React.FC = () => {
     setCfNewOption('');
     setCfRequired(false);
     setCfShowInList(false);
+    setCfLinkedTodoId('');
+    setCfLinkedRequired(false);
     setErrorMsg(null);
   };
 
@@ -521,11 +625,14 @@ export const ContentFieldsPage: React.FC = () => {
     setCfNewOption('');
     setCfRequired(false);
     setCfShowInList(false);
+    setCfLinkedTodoId('');
+    setCfLinkedRequired(false);
     setErrorMsg(null);
     setViewMode('customForm');
   };
 
   const openEditCustomForm = (field: CustomFieldDefinition) => {
+    const linked = linkedTodoByFieldKey.get(`custom:${field.id}`);
     setEditingCustom(field);
     setCfLabel(field.label);
     setCfType(field.type);
@@ -537,6 +644,8 @@ export const ContentFieldsPage: React.FC = () => {
     setCfNewOption('');
     setCfRequired(Boolean(field.required));
     setCfShowInList(Boolean(field.showInList));
+    setCfLinkedTodoId(linked?.id || '');
+    setCfLinkedRequired(Boolean(linked?.linkedFieldRequired));
     setErrorMsg(null);
     setViewMode('customForm');
   };
@@ -597,14 +706,39 @@ export const ContentFieldsPage: React.FC = () => {
           : 0,
       };
 
+      let savedFieldId = editingCustom?.id;
       if (editingCustom) {
         await updateCustomField(user.uid, editingCustom.id, payload);
-        showToast(`Updated custom field "${trimmedLabel}".`);
       } else {
-        await createCustomField(user.uid, payload);
-        showToast(`Created custom field "${trimmedLabel}".`);
+        const created = await createCustomField(user.uid, payload);
+        savedFieldId = created.id;
       }
 
+      if (savedFieldId) {
+        const customKey = `custom:${savedFieldId}`;
+        const existingLinked = linkedTodoByFieldKey.get(customKey);
+        const linkChanged =
+          (existingLinked?.id || '') !== cfLinkedTodoId ||
+          (Boolean(existingLinked?.linkedFieldRequired) !== cfLinkedRequired &&
+            Boolean(cfLinkedTodoId));
+
+        if (linkChanged) {
+          const nextTodos = applyFieldTodoLink(
+            formSettings.todoPresets,
+            customKey,
+            cfLinkedTodoId,
+            cfLinkedRequired
+          );
+          setFormSettings((prev) => ({ ...prev, todoPresets: nextTodos }));
+          await saveContentFormSettings(user.uid, formSettings.builtInFields, nextTodos);
+        }
+      }
+
+      showToast(
+        editingCustom
+          ? `Updated custom field "${trimmedLabel}".`
+          : `Created custom field "${trimmedLabel}".`
+      );
       resetCustomForm();
     } catch (err: any) {
       console.error('Error saving custom field:', err);
@@ -619,6 +753,17 @@ export const ContentFieldsPage: React.FC = () => {
     setDeletingCustomId(fieldId);
     try {
       await deleteCustomField(user.uid, fieldId);
+      const customKey = `custom:${fieldId}`;
+      const hadLink = formSettings.todoPresets.some((t) => t.linkedFieldKey === customKey);
+      if (hadLink) {
+        const nextTodos = formSettings.todoPresets.map((t) =>
+          t.linkedFieldKey === customKey
+            ? { ...t, linkedFieldKey: null, linkedFieldRequired: false }
+            : t
+        );
+        setFormSettings((prev) => ({ ...prev, todoPresets: nextTodos }));
+        await saveContentFormSettings(user.uid, formSettings.builtInFields, nextTodos);
+      }
       setConfirmDeleteCustomId(null);
       showToast('Custom field deleted.');
     } catch (err) {
@@ -767,11 +912,6 @@ export const ContentFieldsPage: React.FC = () => {
   // To-Do Presets Handlers & Grip Reorder
   // ==========================================
 
-  const sortedTodos = useMemo(
-    () => [...formSettings.todoPresets].sort((a, b) => a.order - b.order),
-    [formSettings.todoPresets]
-  );
-
   const defaultTodoCount = useMemo(
     () => sortedTodos.filter((t) => t.isDefault).length,
     [sortedTodos]
@@ -785,17 +925,43 @@ export const ContentFieldsPage: React.FC = () => {
       return;
     }
 
+    const chosenLink = newTodoLinkedField || null;
     const newItem: TodoPresetItem = {
       id: `todo-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       label: trimmed.slice(0, 200),
       isDefault: true,
       order: sortedTodos.length,
+      linkedFieldKey: chosenLink,
+      linkedFieldRequired: chosenLink ? newTodoLinkedRequired : false,
     };
 
-    const nextTodos = [...sortedTodos, newItem];
+    // Keep 1-to-1 field link ownership across To-Do presets
+    const cleanedExisting = chosenLink
+      ? sortedTodos.map((t) =>
+          t.linkedFieldKey === chosenLink
+            ? { ...t, linkedFieldKey: null, linkedFieldRequired: false }
+            : t
+        )
+      : sortedTodos;
+
+    // Ensure a linked built-in field is visible so it reveals when checked
+    const nextFields =
+      chosenLink && !chosenLink.startsWith('custom:')
+        ? formSettings.builtInFields.map((f) =>
+            f.key === chosenLink && !f.visible ? { ...f, visible: true } : f
+          )
+        : formSettings.builtInFields;
+
+    const nextTodos = [...cleanedExisting, newItem];
     setNewTodoLabel('');
-    setFormSettings((prev) => ({ ...prev, todoPresets: nextTodos }));
-    await persistSettings(formSettings.builtInFields, nextTodos, `Added "${newItem.label}".`);
+    setNewTodoLinkedField('');
+    setNewTodoLinkedRequired(false);
+    setFormSettings((prev) => ({
+      ...prev,
+      builtInFields: nextFields,
+      todoPresets: nextTodos,
+    }));
+    await persistSettings(nextFields, nextTodos, `Added "${newItem.label}".`);
   };
 
   const handleToggleTodoDefault = async (todoId: string) => {
@@ -804,6 +970,57 @@ export const ContentFieldsPage: React.FC = () => {
     );
     setFormSettings((prev) => ({ ...prev, todoPresets: nextTodos }));
     await persistSettings(formSettings.builtInFields, nextTodos);
+  };
+
+  const handleSetTodoLinkedField = async (todoId: string, fieldKey: string | null) => {
+    const cleanKey = fieldKey || null;
+    const nextTodos = sortedTodos.map((t) => {
+      if (t.id === todoId) {
+        return {
+          ...t,
+          linkedFieldKey: cleanKey,
+          linkedFieldRequired: cleanKey ? Boolean(t.linkedFieldRequired) : false,
+        };
+      }
+      if (cleanKey && t.linkedFieldKey === cleanKey) {
+        return {
+          ...t,
+          linkedFieldKey: null,
+          linkedFieldRequired: false,
+        };
+      }
+      return t;
+    });
+
+    const nextFields =
+      cleanKey && !cleanKey.startsWith('custom:')
+        ? formSettings.builtInFields.map((f) =>
+            f.key === cleanKey && !f.visible ? { ...f, visible: true } : f
+          )
+        : formSettings.builtInFields;
+
+    setFormSettings((prev) => ({
+      ...prev,
+      builtInFields: nextFields,
+      todoPresets: nextTodos,
+    }));
+    await persistSettings(
+      nextFields,
+      nextTodos,
+      cleanKey ? 'Linked field updated.' : 'Field unlinked from To-Do item.'
+    );
+  };
+
+  const handleSetTodoLinkedRequired = async (todoId: string, required: boolean) => {
+    const nextTodos = sortedTodos.map((t) =>
+      t.id === todoId ? { ...t, linkedFieldRequired: required } : t
+    );
+    setFormSettings((prev) => ({ ...prev, todoPresets: nextTodos }));
+    await persistSettings(
+      formSettings.builtInFields,
+      nextTodos,
+      required ? 'Field set to required after check.' : 'Field set to optional after check.'
+    );
   };
 
   const handleSaveTodoEdit = async (todoId: string) => {
@@ -1005,10 +1222,68 @@ export const ContentFieldsPage: React.FC = () => {
             </div>
           </div>
 
+          {TODO_LINKABLE_BUILT_IN_KEYS.includes(editingBuiltIn.key) && (
+            <div className="p-4 rounded-xl border border-[#E4E6DE] dark:border-[#28362D] bg-[#F9FAF6] dark:bg-[#141E19] flex flex-col gap-3">
+              <div>
+                <div className="text-xs font-semibold text-[#142018] dark:text-[#ECF2EE]">
+                  To-Do Trigger (Conditional Appearance)
+                </div>
+                <p className="text-[11px] text-[#5A665E] dark:text-[#98A89E] mt-0.5">
+                  Choose whether this field always appears in the form or only reveals beneath a To-Do item when checked.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <select
+                  value={biLinkedTodoId}
+                  onChange={(e) => {
+                    setBiLinkedTodoId(e.target.value);
+                    if (e.target.value) setBiVisible(true);
+                  }}
+                  className="flex-1 bg-white dark:bg-[#17221C] border border-[#DCE0D5] dark:border-[#2B3B31] rounded-lg px-3 py-2 text-xs text-[#142018] dark:text-[#ECF2EE] focus:outline-none focus:border-[#19422D] dark:focus:border-[#6EE7A8]"
+                >
+                  <option value="">Always show in {getSectionName(editingBuiltIn.section)}</option>
+                  {sortedTodos.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      Show when &ldquo;{t.label}&rdquo; is checked
+                    </option>
+                  ))}
+                </select>
+
+                {biLinkedTodoId && (
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[#EAECE4] dark:bg-[#1D2B23] border border-[#DCE0D5] dark:border-[#2B3B31] self-start">
+                    <button
+                      type="button"
+                      onClick={() => setBiLinkedRequired(false)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                        !biLinkedRequired
+                          ? 'bg-white dark:bg-[#233329] text-[#142018] dark:text-[#ECF2EE] shadow-xs font-semibold'
+                          : 'text-[#5A665E] dark:text-[#98A89E]'
+                      }`}
+                    >
+                      Optional
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBiLinkedRequired(true)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                        biLinkedRequired
+                          ? 'bg-white dark:bg-[#233329] text-[#C62828] dark:text-[#FCA5A5] shadow-xs font-semibold'
+                          : 'text-[#5A665E] dark:text-[#98A89E]'
+                      }`}
+                    >
+                      Required after check
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
             <label
               className={`flex items-center justify-between p-3.5 rounded-xl border border-[#E4E6DE] dark:border-[#28362D] bg-[#F9FAF6] dark:bg-[#141E19] ${
-                LOCKED_VISIBLE_FIELDS.includes(editingBuiltIn.key)
+                LOCKED_VISIBLE_FIELDS.includes(editingBuiltIn.key) || Boolean(biLinkedTodoId)
                   ? 'opacity-65 cursor-not-allowed'
                   : 'cursor-pointer'
               }`}
@@ -1020,19 +1295,23 @@ export const ContentFieldsPage: React.FC = () => {
                 <div className="text-[11px] text-[#5A665E] dark:text-[#98A89E]">
                   {LOCKED_VISIBLE_FIELDS.includes(editingBuiltIn.key)
                     ? 'Required core field'
+                    : biLinkedTodoId
+                    ? 'Shown when To-Do is checked'
                     : 'Visible when adding/editing'}
                 </div>
               </div>
               <input
                 type="checkbox"
-                checked={biVisible}
-                disabled={LOCKED_VISIBLE_FIELDS.includes(editingBuiltIn.key)}
+                checked={biLinkedTodoId ? true : biVisible}
+                disabled={
+                  LOCKED_VISIBLE_FIELDS.includes(editingBuiltIn.key) || Boolean(biLinkedTodoId)
+                }
                 onChange={(e) => setBiVisible(e.target.checked)}
                 className="w-4 h-4 accent-[#19422D] dark:accent-[#6EE7A8]"
               />
             </label>
 
-            {SUPPORTS_REQUIRED_FIELDS.includes(editingBuiltIn.key) && (
+            {SUPPORTS_REQUIRED_FIELDS.includes(editingBuiltIn.key) && !biLinkedTodoId && (
               <label className="flex items-center justify-between p-3.5 rounded-xl border border-[#E4E6DE] dark:border-[#28362D] bg-[#F9FAF6] dark:bg-[#141E19] cursor-pointer">
                 <div className="pr-2">
                   <div className="text-xs font-semibold text-[#142018] dark:text-[#ECF2EE]">
@@ -1248,23 +1527,78 @@ export const ContentFieldsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-1">
-            <label className="flex-1 flex items-center justify-between p-3 rounded-xl border border-[#E4E6DE] dark:border-[#28362D] bg-[#F9FAF6] dark:bg-[#141E19] cursor-pointer">
-              <div>
-                <div className="text-xs font-semibold text-[#142018] dark:text-[#ECF2EE]">
-                  Required field
-                </div>
-                <div className="text-[11px] text-[#5A665E] dark:text-[#98A89E]">
-                  Must be filled before saving content
-                </div>
+          <div className="p-4 rounded-xl border border-[#E4E6DE] dark:border-[#28362D] bg-[#F9FAF6] dark:bg-[#141E19] flex flex-col gap-3">
+            <div>
+              <div className="text-xs font-semibold text-[#142018] dark:text-[#ECF2EE]">
+                To-Do Trigger (Conditional Appearance)
               </div>
-              <input
-                type="checkbox"
-                checked={cfRequired}
-                onChange={(e) => setCfRequired(e.target.checked)}
-                className="w-4 h-4 accent-[#19422D] dark:accent-[#6EE7A8] cursor-pointer"
-              />
-            </label>
+              <p className="text-[11px] text-[#5A665E] dark:text-[#98A89E] mt-0.5">
+                Always display in Custom Fields, or reveal beneath a specific To-Do item when checked.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <select
+                value={cfLinkedTodoId}
+                onChange={(e) => setCfLinkedTodoId(e.target.value)}
+                className="flex-1 bg-white dark:bg-[#17221C] border border-[#DCE0D5] dark:border-[#2B3B31] rounded-lg px-3 py-2 text-xs text-[#142018] dark:text-[#ECF2EE] focus:outline-none focus:border-[#19422D] dark:focus:border-[#6EE7A8]"
+              >
+                <option value="">Always show in Custom Fields</option>
+                {sortedTodos.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Show when &ldquo;{t.label}&rdquo; is checked
+                  </option>
+                ))}
+              </select>
+
+              {cfLinkedTodoId && (
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-[#EAECE4] dark:bg-[#1D2B23] border border-[#DCE0D5] dark:border-[#2B3B31] self-start">
+                  <button
+                    type="button"
+                    onClick={() => setCfLinkedRequired(false)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      !cfLinkedRequired
+                        ? 'bg-white dark:bg-[#233329] text-[#142018] dark:text-[#ECF2EE] shadow-xs font-semibold'
+                        : 'text-[#5A665E] dark:text-[#98A89E]'
+                    }`}
+                  >
+                    Optional
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCfLinkedRequired(true)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      cfLinkedRequired
+                        ? 'bg-white dark:bg-[#233329] text-[#C62828] dark:text-[#FCA5A5] shadow-xs font-semibold'
+                        : 'text-[#5A665E] dark:text-[#98A89E]'
+                    }`}
+                  >
+                    Required after check
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-1">
+            {!cfLinkedTodoId && (
+              <label className="flex-1 flex items-center justify-between p-3 rounded-xl border border-[#E4E6DE] dark:border-[#28362D] bg-[#F9FAF6] dark:bg-[#141E19] cursor-pointer">
+                <div>
+                  <div className="text-xs font-semibold text-[#142018] dark:text-[#ECF2EE]">
+                    Required field
+                  </div>
+                  <div className="text-[11px] text-[#5A665E] dark:text-[#98A89E]">
+                    Must be filled before saving content
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={cfRequired}
+                  onChange={(e) => setCfRequired(e.target.checked)}
+                  className="w-4 h-4 accent-[#19422D] dark:accent-[#6EE7A8] cursor-pointer"
+                />
+              </label>
+            )}
 
             <label className="flex-1 flex items-center justify-between p-3 rounded-xl border border-[#E4E6DE] dark:border-[#28362D] bg-[#F9FAF6] dark:bg-[#141E19] cursor-pointer">
               <div>
@@ -1388,6 +1722,7 @@ export const ContentFieldsPage: React.FC = () => {
                       key={section}
                       section={section}
                       fields={fields}
+                      linkedTodoMap={linkedTodoByFieldKey}
                       isSaving={isSaving}
                       onReorderSection={handleReorderBuiltInSection}
                       onToggleVisible={handleToggleBuiltInVisible}
@@ -1451,6 +1786,7 @@ export const ContentFieldsPage: React.FC = () => {
                       const isConfirming = confirmDeleteCustomId === field.id;
                       const isDragged = customFieldReorder.draggingId === field.id;
                       const canReorder = customFields.length > 1;
+                      const linkedTodo = linkedTodoByFieldKey.get(`custom:${field.id}`);
 
                       return (
                         <div
@@ -1484,14 +1820,36 @@ export const ContentFieldsPage: React.FC = () => {
                                 <span className="text-sm font-semibold text-[#142018] dark:text-[#ECF2EE] truncate">
                                   {field.label}
                                 </span>
-                                {field.required && (
-                                  <span className="text-[11px] font-medium text-[#C62828] dark:text-[#F87171]">
-                                    Required
+                                {linkedTodo ? (
+                                  <span
+                                    className={`text-[11px] font-medium ${
+                                      linkedTodo.linkedFieldRequired
+                                        ? 'text-[#C62828] dark:text-[#F87171]'
+                                        : 'text-[#5A665E] dark:text-[#98A89E]'
+                                    }`}
+                                  >
+                                    {linkedTodo.linkedFieldRequired
+                                      ? 'Required after check'
+                                      : 'Optional after check'}
                                   </span>
+                                ) : (
+                                  field.required && (
+                                    <span className="text-[11px] font-medium text-[#C62828] dark:text-[#F87171]">
+                                      Required
+                                    </span>
+                                  )
                                 )}
                               </div>
                               <div className="flex items-center gap-1.5 text-xs text-[#5A665E] dark:text-[#98A89E] mt-0.5 flex-wrap">
                                 <span>{meta.label}</span>
+                                {linkedTodo && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-[#19422D] dark:text-[#6EE7A8] font-medium">
+                                      When &ldquo;{linkedTodo.label}&rdquo; checked
+                                    </span>
+                                  </>
+                                )}
                                 {meta.hasOptions && field.options && field.options.length > 0 && (
                                   <>
                                     <span aria-hidden="true">·</span>
@@ -1858,7 +2216,7 @@ export const ContentFieldsPage: React.FC = () => {
                 </div>
 
                 {/* Add new To-Do item bar */}
-                <div className="p-4 sm:px-5 bg-[#F9FAF6] dark:bg-[#141E19] border-b border-[#ECEEE7] dark:border-[#26362C] flex flex-col gap-2">
+                <div className="p-4 sm:px-5 bg-[#F9FAF6] dark:bg-[#141E19] border-b border-[#ECEEE7] dark:border-[#26362C] flex flex-col gap-2.5">
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
@@ -1885,8 +2243,69 @@ export const ContentFieldsPage: React.FC = () => {
                       Add
                     </Button>
                   </div>
+
+                  {/* Optional Field Reveal & Rule for New To-Do */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-medium text-[#5A665E] dark:text-[#98A89E]">
+                      Field when checked:
+                    </span>
+                    <select
+                      value={newTodoLinkedField}
+                      onChange={(e) => {
+                        setNewTodoLinkedField(e.target.value);
+                        if (!e.target.value) setNewTodoLinkedRequired(false);
+                      }}
+                      className="bg-white dark:bg-[#17221C] border border-[#DCE0D5] dark:border-[#2B3B31] rounded-lg px-2.5 py-1.5 text-xs text-[#142018] dark:text-[#ECF2EE] focus:outline-none focus:border-[#19422D] dark:focus:border-[#6EE7A8]"
+                    >
+                      <option value="">No field (checkbox only)</option>
+                      <optgroup label="Built-in Fields">
+                        {linkableFieldOptions.builtIns.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {linkableFieldOptions.customs.length > 0 && (
+                        <optgroup label="Custom Fields">
+                          {linkableFieldOptions.customs.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+
+                    {newTodoLinkedField && (
+                      <div className="inline-flex items-center p-0.5 rounded-lg bg-[#EAECE4] dark:bg-[#1D2B23] border border-[#DCE0D5] dark:border-[#2B3B31]">
+                        <button
+                          type="button"
+                          onClick={() => setNewTodoLinkedRequired(false)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                            !newTodoLinkedRequired
+                              ? 'bg-white dark:bg-[#233329] text-[#142018] dark:text-[#ECF2EE] shadow-xs font-semibold'
+                              : 'text-[#5A665E] dark:text-[#98A89E]'
+                          }`}
+                        >
+                          Optional
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewTodoLinkedRequired(true)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                            newTodoLinkedRequired
+                              ? 'bg-white dark:bg-[#233329] text-[#C62828] dark:text-[#FCA5A5] shadow-xs font-semibold'
+                              : 'text-[#5A665E] dark:text-[#98A89E]'
+                          }`}
+                        >
+                          Required
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
                   <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E]">
-                    Items toggled as <strong>Default</strong> are added automatically when creating new content. Unchecked items remain available as 1-tap presets.
+                    Items toggled as <strong>Default</strong> are added automatically when creating new content. Linking a field reveals it beneath the To-Do item when checked.
                   </span>
                 </div>
 
@@ -1906,107 +2325,173 @@ export const ContentFieldsPage: React.FC = () => {
                       const isEditingThis = editingTodoId === todo.id;
                       const isDragged = todoReorder.draggingId === todo.id;
                       const canReorder = sortedTodos.length > 1 && !isEditingThis;
+                      const linkedKey = todo.linkedFieldKey || '';
 
                       return (
                         <div
                           key={todo.id}
                           {...todoReorder.getRowProps(todo.id)}
-                          className={`px-3 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all select-none ${
+                          className={`px-3 sm:px-5 py-3.5 flex flex-col gap-2.5 transition-all select-none ${
                             isDragged
                               ? 'bg-[#EEF5EC] dark:bg-[#1E3328] ring-2 ring-[#19422D] dark:ring-[#6EE7A8] shadow-md relative z-10'
                               : 'bg-white dark:bg-[#17221C] hover:bg-[#F9FAF6] dark:hover:bg-[#1C2921]'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <div
-                              {...(canReorder ? todoReorder.getGripProps(todo.id) : {})}
-                              className={`p-1.5 -ml-1 rounded-lg shrink-0 touch-none ${
-                                canReorder
-                                  ? 'text-[#8A968E] hover:text-[#142018] dark:text-[#6B7C71] dark:hover:text-[#ECF2EE] cursor-grab active:cursor-grabbing'
-                                  : 'text-[#D0D5C8] dark:text-[#2B3B31] cursor-default'
-                              }`}
-                              title={canReorder ? 'Drag or long-press to reorder' : undefined}
-                            >
-                              <GripVertical className="w-4 h-4" />
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <div
+                                {...(canReorder ? todoReorder.getGripProps(todo.id) : {})}
+                                className={`p-1.5 -ml-1 rounded-lg shrink-0 touch-none ${
+                                  canReorder
+                                    ? 'text-[#8A968E] hover:text-[#142018] dark:text-[#6B7C71] dark:hover:text-[#ECF2EE] cursor-grab active:cursor-grabbing'
+                                    : 'text-[#D0D5C8] dark:text-[#2B3B31] cursor-default'
+                                }`}
+                                title={canReorder ? 'Drag or long-press to reorder' : undefined}
+                              >
+                                <GripVertical className="w-4 h-4" />
+                              </div>
+
+                              <span className="text-xs font-mono text-[#5A665E] dark:text-[#98A89E] w-4 text-right tabular-nums shrink-0">
+                                {idx + 1}.
+                              </span>
+
+                              {isEditingThis ? (
+                                <input
+                                  type="text"
+                                  value={editingTodoLabel}
+                                  onChange={(e) => setEditingTodoLabel(e.target.value)}
+                                  onBlur={() => handleSaveTodoEdit(todo.id)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleSaveTodoEdit(todo.id);
+                                    } else if (e.key === 'Escape') {
+                                      setEditingTodoId(null);
+                                    }
+                                  }}
+                                  maxLength={200}
+                                  autoFocus
+                                  className="flex-1 bg-white dark:bg-[#141E19] border border-[#19422D] dark:border-[#6EE7A8] rounded-lg px-3 py-1.5 text-sm text-[#142018] dark:text-[#ECF2EE] focus:outline-none"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingTodoId(todo.id);
+                                    setEditingTodoLabel(todo.label);
+                                  }}
+                                  className="text-left text-sm font-medium text-[#142018] dark:text-[#ECF2EE] hover:text-[#19422D] dark:hover:text-[#6EE7A8] truncate cursor-pointer flex-1"
+                                  title="Click to rename"
+                                >
+                                  {todo.label}
+                                </button>
+                              )}
                             </div>
 
-                            <span className="text-xs font-mono text-[#5A665E] dark:text-[#98A89E] w-4 text-right tabular-nums shrink-0">
-                              {idx + 1}.
-                            </span>
+                            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                              <label className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#DCE0D5] dark:border-[#2B3B31] bg-[#F9FAF6] dark:bg-[#141E19] cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={todo.isDefault}
+                                  onChange={() => handleToggleTodoDefault(todo.id)}
+                                  className="w-3.5 h-3.5 accent-[#19422D] dark:accent-[#6EE7A8] cursor-pointer"
+                                />
+                                <span
+                                  className={`text-xs font-medium ${
+                                    todo.isDefault
+                                      ? 'text-[#19422D] dark:text-[#6EE7A8]'
+                                      : 'text-[#5A665E] dark:text-[#98A89E]'
+                                  }`}
+                                >
+                                  Default
+                                </span>
+                              </label>
 
-                            {isEditingThis ? (
-                              <input
-                                type="text"
-                                value={editingTodoLabel}
-                                onChange={(e) => setEditingTodoLabel(e.target.value)}
-                                onBlur={() => handleSaveTodoEdit(todo.id)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    handleSaveTodoEdit(todo.id);
-                                  } else if (e.key === 'Escape') {
-                                    setEditingTodoId(null);
-                                  }
-                                }}
-                                maxLength={200}
-                                autoFocus
-                                className="flex-1 bg-white dark:bg-[#141E19] border border-[#19422D] dark:border-[#6EE7A8] rounded-lg px-3 py-1.5 text-sm text-[#142018] dark:text-[#ECF2EE] focus:outline-none"
-                              />
-                            ) : (
                               <button
                                 type="button"
                                 onClick={() => {
                                   setEditingTodoId(todo.id);
                                   setEditingTodoLabel(todo.label);
                                 }}
-                                className="text-left text-sm font-medium text-[#142018] dark:text-[#ECF2EE] hover:text-[#19422D] dark:hover:text-[#6EE7A8] truncate cursor-pointer flex-1"
-                                title="Click to rename"
+                                className="p-1.5 rounded-lg text-[#5A665E] hover:text-[#142018] hover:bg-[#ECEEE7] dark:text-[#98A89E] dark:hover:text-[#ECF2EE] dark:hover:bg-[#233329] cursor-pointer"
+                                title="Rename item"
                               >
-                                {todo.label}
+                                <Edit2 className="w-3.5 h-3.5" />
                               </button>
-                            )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTodoPreset(todo.id)}
+                                disabled={isSaving}
+                                className="p-1.5 rounded-lg text-[#5A665E] hover:text-[#C62828] hover:bg-[#FDECEA] dark:text-[#98A89E] dark:hover:text-[#F87171] dark:hover:bg-[#451618] transition-colors cursor-pointer"
+                                title="Remove To-Do item"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                            <label className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#DCE0D5] dark:border-[#2B3B31] bg-[#F9FAF6] dark:bg-[#141E19] cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={todo.isDefault}
-                                onChange={() => handleToggleTodoDefault(todo.id)}
-                                className="w-3.5 h-3.5 accent-[#19422D] dark:accent-[#6EE7A8] cursor-pointer"
-                              />
-                              <span
-                                className={`text-xs font-medium ${
-                                  todo.isDefault
-                                    ? 'text-[#19422D] dark:text-[#6EE7A8]'
-                                    : 'text-[#5A665E] dark:text-[#98A89E]'
-                                }`}
-                              >
-                                Default
-                              </span>
-                            </label>
+                          {/* Linked Field Config Row */}
+                          <div className="pl-7 sm:pl-12 flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-medium text-[#5A665E] dark:text-[#98A89E]">
+                              Field after check:
+                            </span>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingTodoId(todo.id);
-                                setEditingTodoLabel(todo.label);
-                              }}
-                              className="p-1.5 rounded-lg text-[#5A665E] hover:text-[#142018] hover:bg-[#ECEEE7] dark:text-[#98A89E] dark:hover:text-[#ECF2EE] dark:hover:bg-[#233329] cursor-pointer"
-                              title="Rename item"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteTodoPreset(todo.id)}
+                            <select
+                              value={linkedKey}
                               disabled={isSaving}
-                              className="p-1.5 rounded-lg text-[#5A665E] hover:text-[#C62828] hover:bg-[#FDECEA] dark:text-[#98A89E] dark:hover:text-[#F87171] dark:hover:bg-[#451618] transition-colors cursor-pointer"
-                              title="Remove To-Do item"
+                              onChange={(e) =>
+                                handleSetTodoLinkedField(todo.id, e.target.value || null)
+                              }
+                              className="bg-[#F9FAF6] dark:bg-[#141E19] border border-[#DCE0D5] dark:border-[#2B3B31] rounded-lg px-2.5 py-1 text-xs text-[#142018] dark:text-[#ECF2EE] focus:outline-none focus:border-[#19422D] dark:focus:border-[#6EE7A8] max-w-full"
                             >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                              <option value="">No field (checkbox only)</option>
+                              <optgroup label="Built-in Fields">
+                                {linkableFieldOptions.builtIns.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              {linkableFieldOptions.customs.length > 0 && (
+                                <optgroup label="Custom Fields">
+                                  {linkableFieldOptions.customs.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )}
+                            </select>
+
+                            {linkedKey && (
+                              <div className="inline-flex items-center p-0.5 rounded-lg bg-[#EAECE4] dark:bg-[#141E19] border border-[#DCE0D5] dark:border-[#2B3B31]">
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => handleSetTodoLinkedRequired(todo.id, false)}
+                                  className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                                    !todo.linkedFieldRequired
+                                      ? 'bg-white dark:bg-[#233329] text-[#142018] dark:text-[#ECF2EE] shadow-xs font-semibold'
+                                      : 'text-[#5A665E] dark:text-[#98A89E]'
+                                  }`}
+                                >
+                                  Optional
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => handleSetTodoLinkedRequired(todo.id, true)}
+                                  className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                                    todo.linkedFieldRequired
+                                      ? 'bg-white dark:bg-[#233329] text-[#C62828] dark:text-[#FCA5A5] shadow-xs font-semibold'
+                                      : 'text-[#5A665E] dark:text-[#98A89E]'
+                                  }`}
+                                >
+                                  Required
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       );

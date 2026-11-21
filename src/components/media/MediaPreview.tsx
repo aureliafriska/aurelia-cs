@@ -72,7 +72,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
       >
         <Film className="w-4 h-4 opacity-60 shrink-0" />
         <span className="text-xs">
-          No media preview available. Add a TikTok or YouTube link above.
+          No media preview available. Add a TikTok or YouTube link to see a preview.
         </span>
       </div>
     );

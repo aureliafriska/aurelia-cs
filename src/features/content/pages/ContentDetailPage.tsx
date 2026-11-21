@@ -323,9 +323,12 @@ export const ContentDetailPage: React.FC = () => {
           </header>
 
           {/* Main Overview Card */}
-          {(fieldMap.mediaPreview.visible || item.description || item.tiktokLink || item.youtubeLink) && (
+          {((fieldMap.mediaPreview.visible && (item.tiktokLink || item.youtubeLink)) ||
+            item.description ||
+            item.tiktokLink ||
+            item.youtubeLink) && (
             <div className="bg-white dark:bg-[#17221C] rounded-xl p-5 sm:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-5">
-              {fieldMap.mediaPreview.visible && (
+              {fieldMap.mediaPreview.visible && (item.tiktokLink || item.youtubeLink) && (
                 <MediaPreview
                   tiktokLink={item.tiktokLink}
                   youtubeLink={item.youtubeLink}
@@ -369,133 +372,6 @@ export const ContentDetailPage: React.FC = () => {
                       <span className="truncate max-w-[200px]">{item.youtubeLink}</span>
                       <ExternalLink className="w-3 h-3 text-[#5A665E] dark:text-[#98A89E]" />
                     </a>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Publishing Reminder Card */}
-          {fieldMap.reminder.visible && (
-            <div className="bg-white dark:bg-[#17221C] rounded-xl p-5 sm:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-                      item.status === 'scheduled' && item.reminderEnabled
-                        ? 'bg-[#E9F1E5] text-[#19422D] dark:bg-[#1D3E2C] dark:text-[#6EE7A8]'
-                        : 'bg-[#F1F3EC] text-[#5A665E] dark:bg-[#1E2C24] dark:text-[#98A89E]'
-                    }`}
-                  >
-                    <Bell className="w-4.5 h-4.5" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-[#142018] dark:text-[#ECF2EE]">
-                      {fieldMap.reminder.label}
-                    </h2>
-                    <p className="text-xs text-[#5A665E] dark:text-[#98A89E]">
-                      {item.status === 'scheduled'
-                        ? 'Scheduled notification alerts prior to publishing'
-                        : 'Reminders are active for scheduled content items'}
-                    </p>
-                  </div>
-                </div>
-
-                {item.status === 'scheduled' && (
-                  <span
-                    className={`text-xs px-2.5 py-1 rounded-full font-medium border ${
-                      item.reminderEnabled
-                        ? 'bg-[#E9F4EA] text-[#1B5E31] border-[#C4E0C8] dark:bg-[#133120] dark:text-[#86EFAC] dark:border-[#2C5A41]'
-                        : 'bg-[#F1F3EC] text-[#5A665E] border-[#E4E6DE] dark:bg-[#1E2C24] dark:text-[#98A89E] dark:border-[#28362D]'
-                    }`}
-                  >
-                    {item.reminderEnabled ? 'Reminder Active' : 'Reminder Disabled'}
-                  </span>
-                )}
-              </div>
-
-              {item.status === 'scheduled' ? (
-                <div className="flex flex-col gap-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="bg-[#F6F7F2] dark:bg-[#141E19] p-3.5 rounded-lg border border-[#E4E6DE] dark:border-[#28362D] flex flex-col gap-1">
-                      <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E] font-medium">
-                        Scheduled Publication Time
-                      </span>
-                      <span className="text-sm font-semibold text-[#142018] dark:text-[#ECF2EE]">
-                        {item.scheduledAt ? formatDateTime(item.scheduledAt, item.timezone || timezone) : 'Not specified'}
-                      </span>
-                    </div>
-
-                    <div className="bg-[#F6F7F2] dark:bg-[#141E19] p-3.5 rounded-lg border border-[#E4E6DE] dark:border-[#28362D] flex flex-col gap-1">
-                      <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E] font-medium">
-                        Reminder Timing
-                      </span>
-                      <span className="text-sm font-semibold text-[#142018] dark:text-[#ECF2EE]">
-                        {item.reminderEnabled
-                          ? item.reminderMinutesBefore === 0
-                            ? 'At scheduled time'
-                            : `${item.reminderMinutesBefore} minutes before`
-                          : 'Disabled'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {item.reminderEnabled && item.scheduledAt && (
-                    <div className="p-3.5 rounded-lg bg-[#E9F1E5]/70 dark:bg-[#1D3E2C]/60 border border-[#CFE0C8] dark:border-[#2C5A41] text-xs text-[#142018] dark:text-[#ECF2EE] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-[#19422D] dark:text-[#6EE7A8] shrink-0" />
-                        <span>
-                          Notification alert triggers on{' '}
-                          <strong className="text-[#19422D] dark:text-[#6EE7A8] font-semibold">
-                            {formatDateTime(
-                              new Date(new Date(item.scheduledAt).getTime() - (item.reminderMinutesBefore || 0) * 60 * 1000).toISOString(),
-                              item.timezone || timezone
-                            )}
-                          </strong>
-                        </span>
-                      </div>
-
-                      <Button
-                        variant="outlined"
-                        size="sm"
-                        onClick={async () => {
-                          const res = await sendTestNotification();
-                          setSuccessMsg(res.message);
-                          setTimeout(() => setSuccessMsg(null), 4000);
-                        }}
-                      >
-                        Test Alert
-                      </Button>
-                    </div>
-                  )}
-
-                  <div className="flex justify-end pt-1">
-                    <Button
-                      variant="outlined"
-                      size="sm"
-                      icon={<Edit3 className="w-3.5 h-3.5" />}
-                      onClick={() => setIsEditing(true)}
-                    >
-                      Adjust Reminder Settings
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3.5 rounded-lg bg-[#F6F7F2] dark:bg-[#141E19] border border-[#E4E6DE] dark:border-[#28362D] text-xs text-[#5A665E] dark:text-[#98A89E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <span>
-                    {item.status === 'draft'
-                      ? 'This item is in Draft. Switch status to Scheduled to set a publishing reminder.'
-                      : 'This item has already been published. Reminders are configured for scheduled content.'}
-                  </span>
-                  {item.status === 'draft' && (
-                    <Button
-                      variant="tonal"
-                      size="sm"
-                      icon={<Edit3 className="w-3.5 h-3.5" />}
-                      onClick={() => setIsEditing(true)}
-                    >
-                      Edit & Schedule
-                    </Button>
                   )}
                 </div>
               )}
@@ -704,6 +580,133 @@ export const ContentDetailPage: React.FC = () => {
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* Publishing Reminder Card (Very Bottom) */}
+          {fieldMap.reminder.visible && (
+            <div className="bg-white dark:bg-[#17221C] rounded-xl p-5 sm:p-6 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center ${
+                      item.status === 'scheduled' && item.reminderEnabled
+                        ? 'bg-[#E9F1E5] text-[#19422D] dark:bg-[#1D3E2C] dark:text-[#6EE7A8]'
+                        : 'bg-[#F1F3EC] text-[#5A665E] dark:bg-[#1E2C24] dark:text-[#98A89E]'
+                    }`}
+                  >
+                    <Bell className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-[#142018] dark:text-[#ECF2EE]">
+                      {fieldMap.reminder.label}
+                    </h2>
+                    <p className="text-xs text-[#5A665E] dark:text-[#98A89E]">
+                      {item.status === 'scheduled'
+                        ? 'Scheduled notification alerts prior to publishing'
+                        : 'Reminders are active for scheduled content items'}
+                    </p>
+                  </div>
+                </div>
+
+                {item.status === 'scheduled' && (
+                  <span
+                    className={`text-xs px-2.5 py-1 rounded-full font-medium border ${
+                      item.reminderEnabled
+                        ? 'bg-[#E9F4EA] text-[#1B5E31] border-[#C4E0C8] dark:bg-[#133120] dark:text-[#86EFAC] dark:border-[#2C5A41]'
+                        : 'bg-[#F1F3EC] text-[#5A665E] border-[#E4E6DE] dark:bg-[#1E2C24] dark:text-[#98A89E] dark:border-[#28362D]'
+                    }`}
+                  >
+                    {item.reminderEnabled ? 'Reminder Active' : 'Reminder Disabled'}
+                  </span>
+                )}
+              </div>
+
+              {item.status === 'scheduled' ? (
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="bg-[#F6F7F2] dark:bg-[#141E19] p-3.5 rounded-lg border border-[#E4E6DE] dark:border-[#28362D] flex flex-col gap-1">
+                      <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E] font-medium">
+                        Scheduled Publication Time
+                      </span>
+                      <span className="text-sm font-semibold text-[#142018] dark:text-[#ECF2EE]">
+                        {item.scheduledAt ? formatDateTime(item.scheduledAt, item.timezone || timezone) : 'Not specified'}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#F6F7F2] dark:bg-[#141E19] p-3.5 rounded-lg border border-[#E4E6DE] dark:border-[#28362D] flex flex-col gap-1">
+                      <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E] font-medium">
+                        Reminder Timing
+                      </span>
+                      <span className="text-sm font-semibold text-[#142018] dark:text-[#ECF2EE]">
+                        {item.reminderEnabled
+                          ? item.reminderMinutesBefore === 0
+                            ? 'At scheduled time'
+                            : `${item.reminderMinutesBefore} minutes before`
+                          : 'Disabled'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {item.reminderEnabled && item.scheduledAt && (
+                    <div className="p-3.5 rounded-lg bg-[#E9F1E5]/70 dark:bg-[#1D3E2C]/60 border border-[#CFE0C8] dark:border-[#2C5A41] text-xs text-[#142018] dark:text-[#ECF2EE] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-[#19422D] dark:text-[#6EE7A8] shrink-0" />
+                        <span>
+                          Notification alert triggers on{' '}
+                          <strong className="text-[#19422D] dark:text-[#6EE7A8] font-semibold">
+                            {formatDateTime(
+                              new Date(new Date(item.scheduledAt).getTime() - (item.reminderMinutesBefore || 0) * 60 * 1000).toISOString(),
+                              item.timezone || timezone
+                            )}
+                          </strong>
+                        </span>
+                      </div>
+
+                      <Button
+                        variant="outlined"
+                        size="sm"
+                        onClick={async () => {
+                          const res = await sendTestNotification();
+                          setSuccessMsg(res.message);
+                          setTimeout(() => setSuccessMsg(null), 4000);
+                        }}
+                      >
+                        Test Alert
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end pt-1">
+                    <Button
+                      variant="outlined"
+                      size="sm"
+                      icon={<Edit3 className="w-3.5 h-3.5" />}
+                      onClick={() => setIsEditing(true)}
+                    >
+                      Adjust Reminder Settings
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-lg bg-[#F6F7F2] dark:bg-[#141E19] border border-[#E4E6DE] dark:border-[#28362D] text-xs text-[#5A665E] dark:text-[#98A89E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span>
+                    {item.status === 'draft'
+                      ? 'This item is in Draft. Switch status to Scheduled to set a publishing reminder.'
+                      : 'This item has already been published. Reminders are configured for scheduled content.'}
+                  </span>
+                  {item.status === 'draft' && (
+                    <Button
+                      variant="tonal"
+                      size="sm"
+                      icon={<Edit3 className="w-3.5 h-3.5" />}
+                      onClick={() => setIsEditing(true)}
+                    >
+                      Edit & Schedule
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

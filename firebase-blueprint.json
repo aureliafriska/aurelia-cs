@@ -65,6 +65,10 @@
         "completedAt": {
           "type": "string",
           "maxLength": 64
+        },
+        "presetId": {
+          "type": "string",
+          "maxLength": 128
         }
       },
       "required": ["id", "label", "completed", "isDefault"]
@@ -303,6 +307,9 @@
         "ownerId": {
           "type": "string",
           "maxLength": 128
+        },
+        "schemaVersion": {
+          "type": "number"
         },
         "builtInFields": {
           "type": "array"

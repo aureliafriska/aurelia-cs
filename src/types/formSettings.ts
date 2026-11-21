@@ -1,3 +1,5 @@
+import type { ChecklistItem } from './content';
+
 export type BuiltInFieldKey =
   | 'title'
   | 'description'
@@ -13,7 +15,7 @@ export type BuiltInFieldKey =
   | 'others'
   | 'notes';
 
-export type BuiltInFieldSection = 'info' | 'schedule' | 'todo' | 'additional';
+export type BuiltInFieldSection = 'info' | 'schedule' | 'todo' | 'additional' | 'reminder';
 
 export interface BuiltInFieldConfig {
   key: BuiltInFieldKey;
@@ -32,9 +34,14 @@ export interface TodoPresetItem {
   label: string;
   isDefault: boolean;
   order: number;
+  // Optional field revealed directly below this To-Do item when checked:
+  // built-in key (e.g. 'tiktokLink', 'youtubeLink') or custom field ('custom:<fieldId>')
+  linkedFieldKey?: string | null;
+  // Whether that field becomes required (true) or remains optional (false) after checking
+  linkedFieldRequired?: boolean;
 }
 
-export const FORM_SETTINGS_SCHEMA_VERSION = 2;
+export const FORM_SETTINGS_SCHEMA_VERSION = 3;
 
 export interface ContentFormSettings {
   id: string;
@@ -73,6 +80,18 @@ export const SUPPORTS_LIST_TOGGLE_FIELDS: BuiltInFieldKey[] = [
   'creatorLink',
   'tiktokLink',
   'youtubeLink',
+  'category',
+  'others',
+  'notes',
+];
+
+// Built-in fields eligible to be linked to a To-Do item
+export const TODO_LINKABLE_BUILT_IN_KEYS: BuiltInFieldKey[] = [
+  'tiktokLink',
+  'youtubeLink',
+  'alightMotionLink',
+  'creatorLink',
+  'description',
   'category',
   'others',
   'notes',
@@ -121,51 +140,13 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     order: 3,
   },
   {
-    key: 'tiktokLink',
-    label: 'TikTok Share Link',
-    section: 'info',
-    visible: true,
-    required: false,
-    showInList: false,
-    placeholder: 'https://www.tiktok.com/@user/video/...',
-    order: 4,
-  },
-  {
-    key: 'youtubeLink',
-    label: 'YouTube Link',
-    section: 'info',
-    visible: true,
-    required: false,
-    showInList: false,
-    placeholder: 'https://www.youtube.com/watch?v=...',
-    order: 5,
-  },
-  {
-    key: 'mediaPreview',
-    label: 'Live Media Preview',
-    section: 'info',
-    visible: true,
-    required: false,
-    showInList: false,
-    order: 6,
-  },
-  {
     key: 'status',
     label: 'Publication Status',
     section: 'schedule',
     visible: true,
     required: true,
     showInList: true,
-    order: 7,
-  },
-  {
-    key: 'reminder',
-    label: 'Publishing Reminder',
-    section: 'schedule',
-    visible: true,
-    required: false,
-    showInList: false,
-    order: 8,
+    order: 4,
   },
   {
     key: 'todo',
@@ -175,7 +156,36 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: true,
     helperText: 'Track tasks for this content. Default items can be configured in Form Settings.',
-    order: 9,
+    order: 5,
+  },
+  {
+    key: 'tiktokLink',
+    label: 'TikTok Share Link',
+    section: 'todo',
+    visible: true,
+    required: false,
+    showInList: false,
+    placeholder: 'https://www.tiktok.com/@user/video/...',
+    order: 6,
+  },
+  {
+    key: 'youtubeLink',
+    label: 'YouTube Link',
+    section: 'todo',
+    visible: true,
+    required: false,
+    showInList: false,
+    placeholder: 'https://www.youtube.com/watch?v=...',
+    order: 7,
+  },
+  {
+    key: 'mediaPreview',
+    label: 'Live Media Preview',
+    section: 'todo',
+    visible: true,
+    required: false,
+    showInList: false,
+    order: 8,
   },
   {
     key: 'category',
@@ -184,7 +194,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     visible: true,
     required: false,
     showInList: true,
-    order: 10,
+    order: 9,
   },
   {
     key: 'others',
@@ -194,7 +204,7 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: false,
     placeholder: 'Additional URLs, asset folders, audio links, or references (one per line)...',
-    order: 11,
+    order: 10,
   },
   {
     key: 'notes',
@@ -204,14 +214,44 @@ export const DEFAULT_BUILT_IN_FIELDS: BuiltInFieldConfig[] = [
     required: false,
     showInList: false,
     placeholder: 'Production details, tags to use, sound choices, task reminders...',
+    order: 11,
+  },
+  {
+    key: 'reminder',
+    label: 'Publishing Reminder',
+    section: 'reminder',
+    visible: true,
+    required: false,
+    showInList: false,
     order: 12,
   },
 ];
 
 export const DEFAULT_TODO_PRESETS: TodoPresetItem[] = [
-  { id: 'todo-preset-1', label: 'Publish to TikTok', isDefault: true, order: 0 },
-  { id: 'todo-preset-2', label: 'Publish to YouTube', isDefault: true, order: 1 },
-  { id: 'todo-preset-3', label: 'Publish to Discord', isDefault: true, order: 2 },
+  {
+    id: 'todo-preset-1',
+    label: 'Publish to TikTok',
+    isDefault: true,
+    order: 0,
+    linkedFieldKey: 'tiktokLink',
+    linkedFieldRequired: false,
+  },
+  {
+    id: 'todo-preset-2',
+    label: 'Publish to YouTube',
+    isDefault: true,
+    order: 1,
+    linkedFieldKey: 'youtubeLink',
+    linkedFieldRequired: false,
+  },
+  {
+    id: 'todo-preset-3',
+    label: 'Publish to Discord',
+    isDefault: true,
+    order: 2,
+    linkedFieldKey: null,
+    linkedFieldRequired: false,
+  },
 ];
 
 export function createDefaultFormSettings(ownerId = ''): ContentFormSettings {
@@ -232,7 +272,8 @@ export function mergeWithDefaultFormSettings(
   const defaults = createDefaultFormSettings(ownerId);
   if (!saved) return defaults;
 
-  const isLegacyV1 = !saved.schemaVersion || saved.schemaVersion < FORM_SETTINGS_SCHEMA_VERSION;
+  const isLegacyV1 = !saved.schemaVersion || saved.schemaVersion < 2;
+  const isLegacyV2 = !saved.schemaVersion || saved.schemaVersion < FORM_SETTINGS_SCHEMA_VERSION;
 
   const savedMap = new Map<BuiltInFieldKey, BuiltInFieldConfig>();
   if (Array.isArray(saved.builtInFields)) {
@@ -255,7 +296,7 @@ export function mergeWithDefaultFormSettings(
       resolvedLabel = def.label;
     }
 
-    const resolvedOrder = isLegacyV1
+    const resolvedOrder = isLegacyV2
       ? def.order
       : typeof override.order === 'number'
       ? override.order
@@ -273,15 +314,38 @@ export function mergeWithDefaultFormSettings(
     };
   }).sort((a, b) => a.order - b.order);
 
+  const savedTiktok = savedMap.get('tiktokLink');
+  const savedYoutube = savedMap.get('youtubeLink');
+
   const mergedTodos: TodoPresetItem[] = Array.isArray(saved.todoPresets)
     ? saved.todoPresets
         .filter((t) => t && typeof t.label === 'string' && t.label.trim().length > 0)
-        .map((t, idx) => ({
-          id: t.id || `todo-preset-${idx + 1}`,
-          label: t.label.trim().slice(0, 200),
-          isDefault: Boolean(t.isDefault),
-          order: typeof t.order === 'number' ? t.order : idx,
-        }))
+        .map((t, idx) => {
+          const cleanLabel = t.label.trim().slice(0, 200);
+          const lower = cleanLabel.toLowerCase();
+          let linkedFieldKey: string | null =
+            t.linkedFieldKey !== undefined ? (t.linkedFieldKey || null) : null;
+          let linkedFieldRequired = Boolean(t.linkedFieldRequired);
+
+          if (isLegacyV2 && t.linkedFieldKey === undefined) {
+            if (t.id === 'todo-preset-1' || lower === 'publish to tiktok') {
+              linkedFieldKey = 'tiktokLink';
+              linkedFieldRequired = Boolean(savedTiktok?.required);
+            } else if (t.id === 'todo-preset-2' || lower === 'publish to youtube') {
+              linkedFieldKey = 'youtubeLink';
+              linkedFieldRequired = Boolean(savedYoutube?.required);
+            }
+          }
+
+          return {
+            id: t.id || `todo-preset-${idx + 1}`,
+            label: cleanLabel,
+            isDefault: Boolean(t.isDefault),
+            order: typeof t.order === 'number' ? t.order : idx,
+            linkedFieldKey,
+            linkedFieldRequired,
+          };
+        })
         .sort((a, b) => a.order - b.order)
     : defaults.todoPresets;
 
@@ -306,4 +370,22 @@ export function getBuiltInFieldMap(
     map[field.key] = field;
   }
   return map;
+}
+
+/**
+ * Matches a ContentItem checklist item to its configured TodoPresetItem (for linked field resolution).
+ */
+export function findMatchingTodoPreset(
+  task: ChecklistItem,
+  presets: TodoPresetItem[]
+): TodoPresetItem | undefined {
+  if (task.presetId) {
+    const byPresetId = presets.find((p) => p.id === task.presetId);
+    if (byPresetId) return byPresetId;
+  }
+  const byDefaultId = presets.find((p) => task.id === `default-task-${p.id}`);
+  if (byDefaultId) return byDefaultId;
+
+  const lower = task.label.trim().toLowerCase();
+  return presets.find((p) => p.label.trim().toLowerCase() === lower);
 }

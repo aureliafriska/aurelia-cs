@@ -742,6 +742,8 @@ export async function saveContentFormSettings(
       label: t.label.trim().slice(0, 200),
       isDefault: Boolean(t.isDefault),
       order: idx,
+      linkedFieldKey: t.linkedFieldKey ? String(t.linkedFieldKey).slice(0, 140) : null,
+      linkedFieldRequired: Boolean(t.linkedFieldRequired),
     }));
 
   const payload: ContentFormSettings = {
