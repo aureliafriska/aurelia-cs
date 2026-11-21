@@ -34,7 +34,11 @@ export function isNotificationSupported(): boolean {
   if (isCapacitorNative()) {
     return true;
   }
-  return typeof window !== 'undefined' && 'Notification' in window;
+  return (
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    typeof Notification !== 'undefined'
+  );
 }
 
 export async function getNotificationPermission(): Promise<NotificationPermissionState> {
@@ -55,7 +59,12 @@ export async function getNotificationPermission(): Promise<NotificationPermissio
   }
 
   // Web Browser
-  return Notification.permission as NotificationPermissionState;
+  try {
+    if (typeof Notification === 'undefined') return 'unsupported';
+    return Notification.permission as NotificationPermissionState;
+  } catch {
+    return 'unsupported';
+  }
 }
 
 export async function requestNotificationPermission(): Promise<NotificationPermissionState> {
@@ -75,6 +84,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 
   // Web Browser
   try {
+    if (typeof Notification === 'undefined') return 'unsupported';
     const perm = await Notification.requestPermission();
     return perm as NotificationPermissionState;
   } catch (e) {
@@ -333,11 +343,22 @@ export async function reconcileReminders(items: ContentItem[]): Promise<void> {
 let isPollerStarted = false;
 
 export function startWebReminderPoller(onNotificationClick?: (contentId: string) => void) {
-  if (isPollerStarted || typeof window === 'undefined') return;
+  if (
+    isPollerStarted ||
+    typeof window === 'undefined' ||
+    isCapacitorNative() ||
+    !isNotificationSupported()
+  ) {
+    return;
+  }
   isPollerStarted = true;
 
   const checkReminders = () => {
-    if (Notification.permission !== 'granted') return;
+    try {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    } catch {
+      return;
+    }
     const now = Date.now();
     const reminders = getStoredWebReminders();
     const remaining: StoredWebReminder[] = [];
