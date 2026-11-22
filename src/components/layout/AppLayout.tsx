@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutGrid,
@@ -9,6 +9,7 @@ import {
   LogIn,
   Sun,
   Moon,
+  ExternalLink,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -26,10 +27,19 @@ function getUserInitials(displayName?: string | null, email?: string | null): st
 }
 
 export const AppLayout: React.FC = () => {
-  const { user, loading, signInWithGoogle, authError } = useAuth();
+  const {
+    user,
+    loading,
+    isInIframe,
+    signInWithGoogle,
+    signInWithRedirectFallback,
+    authError,
+    authErrorCode,
+  } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -108,8 +118,35 @@ export const AppLayout: React.FC = () => {
           </p>
 
           {authError && (
-            <div className="w-full p-3 mb-4 rounded-lg bg-[#FDECEA] dark:bg-[#451618] text-[#9E1C1C] dark:text-[#FCA5A5] text-xs text-left">
-              {authError}
+            <div className="w-full p-3.5 mb-4 rounded-xl bg-[#FDECEA] dark:bg-[#451618] border border-[#F5C6C3] dark:border-[#6B2326] text-[#9E1C1C] dark:text-[#FCA5A5] text-xs text-left flex flex-col gap-2.5">
+              <p className="leading-relaxed">{authError}</p>
+
+              {(authErrorCode === 'auth/popup-blocked' || authErrorCode === 'auth/redirect-blocked') && (
+                isInIframe ? (
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#19422D] dark:bg-[#2B6E4B] text-white font-semibold hover:opacity-90 transition-opacity text-center"
+                  >
+                    <span>Open App in New Tab to Sign In</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => {
+                      setSigningIn(true);
+                      signInWithRedirectFallback()
+                        .catch(() => setSigningIn(false));
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#17221C] border border-[#F5C6C3] dark:border-[#6B2326] text-[#9E1C1C] dark:text-[#FCA5A5] font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                  >
+                    <span>Try Full-Page Redirect Sign-In</span>
+                  </button>
+                )
+              )}
             </div>
           )}
 
@@ -117,8 +154,14 @@ export const AppLayout: React.FC = () => {
             variant="filled"
             size="lg"
             className="w-full"
+            loading={signingIn}
             icon={<LogIn className="w-4 h-4" />}
-            onClick={() => signInWithGoogle().catch(() => {})}
+            onClick={() => {
+              setSigningIn(true);
+              signInWithGoogle()
+                .catch(() => {})
+                .finally(() => setSigningIn(false));
+            }}
           >
             Sign in with Google
           </Button>

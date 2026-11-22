@@ -7,7 +7,6 @@ import {
   MediaSourceInfo,
   TikTokOEmbedResponse,
 } from '../../lib/media';
-import { PlatformBadge } from '../ui/Badges';
 import { ExternalLink, Play, VideoOff, Film, X } from 'lucide-react';
 
 interface MediaPreviewProps {
@@ -204,9 +203,11 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
           </div>
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
-              <PlatformBadge platform={mediaSource.platform} />
+              <span className="text-[11px] font-semibold text-[#142018] dark:text-[#ECF2EE]">
+                {mediaSource.platform === 'tiktok' ? 'TikTok' : 'YouTube'}
+              </span>
               <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E] truncate">
-                {mediaSource.isShort ? 'Vertical (9:16)' : 'Horizontal (16:9)'}
+                · {mediaSource.isShort ? 'Vertical (9:16)' : 'Horizontal (16:9)'}
               </span>
             </div>
             <span className="text-xs text-[#142018] dark:text-[#ECF2EE] font-medium truncate mt-0.5">
@@ -233,26 +234,23 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
   return (
     <div
-      className={`bg-[#F6F7F2] dark:bg-[#141E19] rounded-xl p-4 sm:p-5 border border-[#E4E6DE] dark:border-[#28362D] flex flex-col gap-3 ${className}`}
+      className={`bg-white dark:bg-[#17221C] rounded-xl p-4 border border-[#E4E6DE] dark:border-[#28362D] shadow-xs flex flex-col gap-3 ${className}`}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <PlatformBadge platform={mediaSource.platform} />
-          <span className="text-xs text-[#5A665E] dark:text-[#98A89E] font-medium">
-            {mediaSource.platform === 'tiktok'
-              ? 'TikTok Video Preview'
-              : mediaSource.isShort
-              ? 'YouTube Shorts (9:16)'
-              : 'YouTube Video (16:9)'}
-          </span>
-        </div>
+        <span className="text-xs text-[#5A665E] dark:text-[#98A89E] font-medium">
+          {mediaSource.platform === 'tiktok'
+            ? 'TikTok Preview'
+            : mediaSource.isShort
+            ? 'YouTube Shorts (9:16)'
+            : 'YouTube Video (16:9)'}
+        </span>
 
         <button
           type="button"
           onClick={handleOpenOriginal}
           className="inline-flex items-center gap-1 text-xs text-[#19422D] dark:text-[#6EE7A8] hover:underline font-medium cursor-pointer"
         >
-          <span>Open on {mediaSource.platform === 'tiktok' ? 'TikTok' : 'YouTube'}</span>
+          <span>Open</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </button>
       </div>

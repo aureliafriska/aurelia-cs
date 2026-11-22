@@ -711,7 +711,8 @@ export const ContentForm: React.FC<ContentFormProps> = ({
 
   const renderBuiltInField = (
     fieldCfg: BuiltInFieldConfig,
-    requiredOverride?: boolean
+    requiredOverride?: boolean,
+    hideLabel = false
   ) => {
     const isRequired = requiredOverride !== undefined ? requiredOverride : fieldCfg.required;
     const reqSuffix = isRequired ? ' *' : '';
@@ -721,7 +722,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
         return (
           <TextField
             key="title"
-            label={`${fieldCfg.label} *`}
+            label={hideLabel ? undefined : `${fieldCfg.label} *`}
             placeholder={fieldCfg.placeholder || 'e.g. 5 Tips for Faster CapCut Editing'}
             value={title}
             onChange={(e) => {
@@ -738,7 +739,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
         return (
           <TextArea
             key="description"
-            label={`${fieldCfg.label}${reqSuffix}`}
+            label={hideLabel ? undefined : `${fieldCfg.label}${reqSuffix}`}
             placeholder={fieldCfg.placeholder || 'Brief summary, video hook, script notes, or caption...'}
             value={description}
             onChange={(e) => {
@@ -754,7 +755,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
         return (
           <TextField
             key="sourceVtLink"
-            label={`${fieldCfg.label}${reqSuffix}`}
+            label={hideLabel ? undefined : `${fieldCfg.label}${reqSuffix}`}
             type="url"
             placeholder={fieldCfg.placeholder || 'https://vt.tiktok.com/...'}
             value={sourceVtLink}
@@ -770,9 +771,13 @@ export const ContentForm: React.FC<ContentFormProps> = ({
         return (
           <TextField
             key="tiktokLink"
-            label={`${fieldCfg.label}${reqSuffix}`}
+            label={hideLabel ? undefined : `${fieldCfg.label}${reqSuffix}`}
             type="url"
-            placeholder={fieldCfg.placeholder || 'https://www.tiktok.com/@user/video/...'}
+            placeholder={
+              hideLabel
+                ? `${fieldCfg.placeholder || 'https://www.tiktok.com/@user/video/...'}${isRequired ? ' (required)' : ''}`
+                : fieldCfg.placeholder || 'https://www.tiktok.com/@user/video/...'
+            }
             value={tiktokLink}
             onChange={(e) => {
               setTiktokLink(e.target.value);
@@ -786,9 +791,13 @@ export const ContentForm: React.FC<ContentFormProps> = ({
         return (
           <TextField
             key="youtubeLink"
-            label={`${fieldCfg.label}${reqSuffix}`}
+            label={hideLabel ? undefined : `${fieldCfg.label}${reqSuffix}`}
             type="url"
-            placeholder={fieldCfg.placeholder || 'https://www.youtube.com/watch?v=...'}
+            placeholder={
+              hideLabel
+                ? `${fieldCfg.placeholder || 'https://www.youtube.com/watch?v=...'}${isRequired ? ' (required)' : ''}`
+                : fieldCfg.placeholder || 'https://www.youtube.com/watch?v=...'
+            }
             value={youtubeLink}
             onChange={(e) => {
               setYoutubeLink(e.target.value);
@@ -913,7 +922,8 @@ export const ContentForm: React.FC<ContentFormProps> = ({
 
     const builtInCfg = fieldMap[linkKey as BuiltInFieldKey];
     if (!builtInCfg || !builtInCfg.visible) return null;
-    return renderBuiltInField(builtInCfg, Boolean(requiredWhenChecked));
+    const hideLabel = linkKey === 'tiktokLink' || linkKey === 'youtubeLink';
+    return renderBuiltInField(builtInCfg, Boolean(requiredWhenChecked), hideLabel);
   };
 
   const quickAddTodoPresets = formSettings.todoPresets.filter(
@@ -1180,14 +1190,14 @@ export const ContentForm: React.FC<ContentFormProps> = ({
         errors={errors}
       />
 
-      {/* VERY BOTTOM: Publishing Reminder */}
-      {fieldMap.reminder.visible && (
+      {/* VERY BOTTOM: Publishing Reminder (only relevant when Scheduled) */}
+      {fieldMap.reminder.visible && status === 'scheduled' && (
         <section className="bg-white dark:bg-[#17221C] rounded-xl p-5 md:p-6 border-2 border-[#CED4C6] dark:border-[#33463B] shadow-xs flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div
                 className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                  status === 'scheduled' && reminderEnabled
+                  reminderEnabled
                     ? 'bg-[#E9F1E5] text-[#19422D] dark:bg-[#1D3E2C] dark:text-[#6EE7A8]'
                     : 'bg-[#F1F3EC] text-[#5A665E] dark:bg-[#1E2C24] dark:text-[#98A89E]'
                 }`}
@@ -1199,9 +1209,7 @@ export const ContentForm: React.FC<ContentFormProps> = ({
                   {fieldMap.reminder.label}
                 </h2>
                 <span className="text-[11px] text-[#5A665E] dark:text-[#98A89E]">
-                  {status === 'scheduled'
-                    ? 'Notifications before publication time'
-                    : 'Reminders are active for scheduled content'}
+                  Notifications before publication time
                 </span>
               </div>
             </div>
@@ -1209,54 +1217,23 @@ export const ContentForm: React.FC<ContentFormProps> = ({
             <label className="relative inline-flex items-center cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={status === 'scheduled' && reminderEnabled}
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    if (status !== 'scheduled') {
-                      handleStatusChange('scheduled');
-                    }
-                    setReminderEnabled(true);
-                  } else {
-                    setReminderEnabled(false);
-                  }
-                }}
+                checked={reminderEnabled}
+                onChange={(e) => setReminderEnabled(e.target.checked)}
                 className="sr-only peer"
               />
               <div className="w-10 h-5.5 bg-[#D4D9CD] dark:bg-[#2B3B31] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-4.5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-[#19422D] dark:peer-checked:bg-[#2B6E4B]"></div>
             </label>
           </div>
 
-          {status === 'scheduled' ? (
-            <ReminderConfig
-              scheduledAt={scheduledInput ? fromInputDateTimeValue(scheduledInput) : preservedScheduledAt}
-              reminderEnabled={reminderEnabled}
-              onReminderEnabledChange={setReminderEnabled}
-              reminderMinutesBefore={reminderMinutesBefore}
-              onReminderMinutesChange={setReminderMinutesBefore}
-              timezone={timezone}
-              hideHeaderSwitch={true}
-            />
-          ) : (
-            <div className="p-3.5 rounded-lg bg-[#F6F7F2] dark:bg-[#141E19] border border-[#E4E6DE] dark:border-[#28362D] text-xs text-[#5A665E] dark:text-[#98A89E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#19422D] dark:text-[#6EE7A8] shrink-0" />
-                <span>
-                  Reminders are available for <strong className="text-[#142018] dark:text-[#ECF2EE]">Scheduled</strong> content. Switch status to Scheduled to configure reminders.
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="tonal"
-                size="sm"
-                onClick={() => {
-                  handleStatusChange('scheduled');
-                  setReminderEnabled(true);
-                }}
-              >
-                Schedule & Remind
-              </Button>
-            </div>
-          )}
+          <ReminderConfig
+            scheduledAt={scheduledInput ? fromInputDateTimeValue(scheduledInput) : preservedScheduledAt}
+            reminderEnabled={reminderEnabled}
+            onReminderEnabledChange={setReminderEnabled}
+            reminderMinutesBefore={reminderMinutesBefore}
+            onReminderMinutesChange={setReminderMinutesBefore}
+            timezone={timezone}
+            hideHeaderSwitch={true}
+          />
         </section>
       )}
 

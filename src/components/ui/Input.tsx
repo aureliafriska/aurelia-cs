@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface TextFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label: string;
+  label?: string;
   error?: string;
   helperText?: string;
   prefixIcon?: React.ReactNode;
@@ -16,16 +16,20 @@ export const TextField: React.FC<TextFieldProps> = ({
   id,
   ...props
 }) => {
-  const inputId = id || `input-${label.toLowerCase().replace(/\s+/g, '-')}`;
+  const autoId = useId();
+  const inputId =
+    id || (label ? `input-${label.toLowerCase().replace(/\s+/g, '-')}-${autoId}` : `input-${autoId}`);
 
   return (
     <div className="flex flex-col gap-1.5 w-full">
-      <label
-        htmlFor={inputId}
-        className="text-xs font-semibold text-[#3C4A40] dark:text-[#B4C4BA] flex items-center justify-between"
-      >
-        <span>{label}</span>
-      </label>
+      {label && (
+        <label
+          htmlFor={inputId}
+          className="text-xs font-semibold text-[#3C4A40] dark:text-[#B4C4BA] flex items-center justify-between"
+        >
+          <span>{label}</span>
+        </label>
+      )}
       <div className="relative flex items-center">
         {prefixIcon && (
           <div className="absolute left-3 text-[#5A665E] dark:text-[#98A89E] pointer-events-none flex items-center">
@@ -58,7 +62,7 @@ export const TextField: React.FC<TextFieldProps> = ({
 };
 
 interface TextAreaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
-  label: string;
+  label?: string;
   error?: string;
   helperText?: string;
 }
@@ -72,16 +76,21 @@ export const TextArea: React.FC<TextAreaProps> = ({
   rows = 3,
   ...props
 }) => {
-  const inputId = id || `textarea-${label.toLowerCase().replace(/\s+/g, '-')}`;
+  const autoId = useId();
+  const inputId =
+    id ||
+    (label ? `textarea-${label.toLowerCase().replace(/\s+/g, '-')}-${autoId}` : `textarea-${autoId}`);
 
   return (
     <div className="flex flex-col gap-1.5 w-full">
-      <label
-        htmlFor={inputId}
-        className="text-xs font-semibold text-[#3C4A40] dark:text-[#B4C4BA]"
-      >
-        {label}
-      </label>
+      {label && (
+        <label
+          htmlFor={inputId}
+          className="text-xs font-semibold text-[#3C4A40] dark:text-[#B4C4BA]"
+        >
+          {label}
+        </label>
+      )}
       <textarea
         id={inputId}
         rows={rows}
